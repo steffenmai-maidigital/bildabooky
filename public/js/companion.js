@@ -138,6 +138,7 @@
     }
     // l, t in Fensterkoordinaten / l, t in viewport coordinates
     function place(l, t) {
+        root.classList.add('placed');   // von Hand verschoben: bleibt am Bildschirm (app.css) / moved by hand: stays on the screen (app.css)
         const a = area(), w = root.offsetWidth, h = root.offsetHeight;
         l = Math.max(a.left + 4, Math.min(a.left + a.width - w - 4, l));
         t = Math.max(a.top + 4, Math.min(a.top + a.height - h - 4, t));
@@ -248,6 +249,8 @@
             say(t, ms || 9000);
             return true;
         },
+        // Hinweis wegnehmen, wenn er nicht mehr passt / take a hint away once it no longer fits
+        hush() { if (!bubble.hidden) hush(); },
         // weiterer Tipp in der Liste (nur nach Antippen) / another tip in the list (only after a tap)
         addTip(t) {
             if (!t) return;

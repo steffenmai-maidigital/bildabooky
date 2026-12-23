@@ -5,7 +5,7 @@
     <h1>🔓 {{ __('Anmeldung der Klasse :name', ['name' => $class->name]) }}</h1>
 
     @if(! \App\Support\SessionRequirement::required())
-        <div class="flash info">{{ __('Die Sitzungspflicht ist in den Einstellungen ausgeschaltet — Kinder können sich gerade jederzeit anmelden.') }}</div>
+        <div class="flash info">{{ __('Die Sitzungspflicht ist in den Einstellungen ausgeschaltet – Kinder können sich gerade jederzeit anmelden.') }}</div>
     @endif
 
     @if($active)
@@ -42,9 +42,9 @@
 
             <form method="post" action="{{ route('classes.sessions.extend', [$class, $active]) }}" class="session-extend">
                 @csrf
-                <label>⏱️ {{ __('Verlängern') }}</label>
+                <p class="label" id="extend-label">⏱️ {{ __('Verlängern') }}</p>
                 @php($extendBy = old('extend_by', '30'))
-                <div class="duration-choice">
+                <div class="duration-choice" role="radiogroup" aria-labelledby="extend-label">
                     @foreach(\App\Models\ClassSession::EXTEND_MINUTES as $m)
                         <label><input type="radio" name="extend_by" value="{{ $m }}" @checked($extendBy == $m)><b>+{{ $m }}</b><span>{{ __('Minuten') }}</span></label>
                     @endforeach
@@ -69,7 +69,7 @@
             <form method="post" action="{{ route('classes.sessions.close', [$class, $active]) }}" class="session-close"
                   onsubmit="return confirm(@js(__('Sitzung jetzt beenden? Alle angemeldeten Kinder der Klasse :name werden abgemeldet.', ['name' => $class->name])))">
                 @csrf
-                <label for="close_reason">{{ __('Vorzeitig beenden — Grund') }}</label>
+                <label for="close_reason">{{ __('Vorzeitig beenden – Grund') }}</label>
                 <div class="row">
                     <input type="text" id="close_reason" name="close_reason" maxlength="200" required
                            placeholder="{{ __('z. B. Unterricht früher beendet, Notfall, falsche Klasse') }}" value="{{ old('close_reason') }}">
@@ -80,7 +80,7 @@
         </div>
     @else
         <div class="panel">
-            <p class="session-status off">🔒 {{ __('Gesperrt — die Kinder können sich gerade nicht anmelden.') }}</p>
+            <p class="session-status off">🔒 {{ __('Gesperrt – die Kinder können sich gerade nicht anmelden.') }}</p>
             <form method="post" action="{{ route('classes.sessions.start', $class) }}" class="session-start">
                 @csrf
                 <label for="reason">{{ __('Grund') }}</label>
@@ -90,9 +90,9 @@
                     @foreach([__('Unterricht'), __('Hausaufgaben'), __('Projektarbeit'), __('Vertretungsstunde'), __('Lesezeit')] as $g)<option value="{{ $g }}">@endforeach
                 </datalist>
 
-                <label>{{ __('Wie lange?') }}</label>
+                <p class="label" id="duration-label">{{ __('Wie lange?') }}</p>
                 @php($duration = old('duration', '60'))
-                <div class="duration-choice">
+                <div class="duration-choice" role="radiogroup" aria-labelledby="duration-label">
                     @foreach(\App\Models\ClassSession::MINUTES as $m)
                         <label><input type="radio" name="duration" value="{{ $m }}" @checked($duration == $m)><b>{{ $m }}</b><span>{{ __('Minuten') }}</span></label>
                     @endforeach

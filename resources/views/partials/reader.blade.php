@@ -1,10 +1,10 @@
 <div class="reader">
     <div class="reader-header">
-        @unless($standalone)<a href="{{ route('home') }}" title="{{ __('Bibliothek') }}">‹ <span class="reader-word">{{ __('Bibliothek') }}</span></a>@else<span></span>@endunless
-        <b>{{ $book->title }} <span style="opacity:.6;font-weight:500">· {{ $book->owner->first_name }}</span></b>
-        <span style="display:flex;gap:.4rem">
+        @unless($standalone)<a href="{{ route('home') }}" title="{{ __('Bibliothek') }}">@include('partials.icon', ['name' => 'back']) <span class="reader-word">{{ __('Bibliothek') }}</span></a>@else<span></span>@endunless
+        <b>{{ $book->title }} <span class="reader-author">{{ __('von :name', ['name' => $book->owner->first_name]) }}</span></b>
+        <span class="reader-actions">
             @unless($standalone)@include('partials.session-clock')@endunless
-            <button id="reader-fullscreen" title="{{ __('Vollbild') }}">⛶</button>
+            <button id="reader-fullscreen" title="{{ __('Vollbild') }}" aria-label="{{ __('Vollbild') }}">@include('partials.icon', ['name' => 'fullscreen'])</button>
             @if(! $standalone && ($canSubmit ?? false))
                 @php($at = $book->submitted_at?->format('d.m.Y H:i'))
                 <form method="post" action="{{ route('books.submit', $book) }}" class="reader-submit"
@@ -28,8 +28,8 @@
     @endif
     <div class="reader-stage" id="reader-stage"></div>
     <div class="reader-footer">
-        <button class="page-turn" id="reader-prev" aria-label="{{ __('Zurück') }}">‹</button>
+        <button class="page-turn" id="reader-prev" aria-label="{{ __('Zurück') }}">@include('partials.icon', ['name' => 'back'])</button>
         <span id="reader-counter"></span>
-        <button class="page-turn" id="reader-next" aria-label="{{ __('Weiter') }}">›</button>
+        <button class="page-turn" id="reader-next" aria-label="{{ __('Weiter') }}">@include('partials.icon', ['name' => 'next'])</button>
     </div>
 </div>

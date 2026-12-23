@@ -26,9 +26,14 @@ RUN sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' \
 
 WORKDIR /var/www/html
 
-# Erst nur composer.json kopieren, damit der Layer gecacht wird
-# Copy only composer.json first so the layer gets cached
+# PHP-Pakete vor dem Programmcode installieren, damit die Schicht wiederverwendbar bleibt.
+# Die Versionsdatei gehört dazu: Jede neue Version holt die Pakete frisch, sonst bliebe
+# bei einem Update der alte Stand samt bekannter Schwachstellen im Zwischenspeicher
+# Install the PHP packages before the program code so that the layer stays reusable.
+# The version file belongs to it: every new version fetches the packages afresh, otherwise
+# an update would keep the old state including known vulnerabilities in the cache
 COPY composer.json ./
+COPY config/version.php config/
 RUN composer install --no-dev --no-interaction --no-scripts --no-autoloader
 
 # Restliche Anwendung (Leserechte unabhängig vom Dateisystem des Bauhosts)
@@ -39,7 +44,7 @@ RUN chmod -R a+rX /var/www/html \
     && mkdir -p /data /backups \
     && chown -R www-data:www-data storage bootstrap/cache /data /backups
 
-# Versionsnummer (JJMMTTNN) als Kennzeichnung des Abbilds — erst hier,
+# Versionsnummer (JJMMTTNN) als Kennzeichnung des Images — erst hier,
 # damit der Zwischenspeicher der Schichten davor erhalten bleibt
 # Version number (YYMMDDNN) as the image label — only here,
 # so the cache of the layers before it is kept
@@ -47,7 +52,7 @@ ARG VERSION=dev
 LABEL org.opencontainers.image.title="BilDaBooky" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later"
-# Die angezeigte Version (Fußzeile, Hilfe) ist immer die des Abbilds:
+# Die angezeigte Version (Fußzeile, Hilfe) ist immer die des Images:
 # eine gesetzte Nummer gewinnt gegen den Stand in config/version.php
 # The displayed version (footer, help) is always that of the image:
 # a given number wins over the value in config/version.php

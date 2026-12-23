@@ -7,6 +7,7 @@ use App\Models\BookLog;
 use App\Models\SchoolClass;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -55,15 +56,16 @@ class BookController extends Controller
 
         // Titelseite mit dem Buchtitel
         // Title page with the book title
+        [$size, $height] = self::titleSize($book->title);
         $book->pages()->create([
             'position'   => 0,
             'background' => '#fff6e5',
             'elements'   => json_encode([[
-                'id' => 'title', 'type' => 'text', 'x' => 80, 'y' => 120, 'w' => 840, 'h' => 200, 'r' => 0,
-                'text' => $book->title, 'size' => 96, 'color' => '#26324a', 'bg' => '',
+                'id' => 'title', 'type' => 'text', 'x' => 80, 'y' => 120, 'w' => 840, 'h' => $height, 'r' => 0,
+                'text' => $book->title, 'size' => $size, 'color' => '#26324a', 'bg' => '',
                 'font' => 'rounded', 'bold' => true, 'italic' => false, 'align' => 'center',
             ], [
-                'id' => 'autor', 'type' => 'text', 'x' => 80, 'y' => 340, 'w' => 840, 'h' => 80, 'r' => 0,
+                'id' => 'autor', 'type' => 'text', 'x' => 80, 'y' => 140 + $height, 'w' => 840, 'h' => 80, 'r' => 0,
                 'text' => $kind === Book::KIND_CLASS && $book->schoolClass
                     ? __('von der Klasse :name', ['name' => $book->schoolClass->name])
                     : __('von :name', ['name' => $user->first_name]),
@@ -74,6 +76,27 @@ class BookController extends Controller
         BookLog::record($book, $user, 'created', ['type' => $kind]);
 
         return redirect()->route('books.edit', $book);
+    }
+
+    /**
+     * Schriftgröße und Höhe des Titels auf der Titelseite: Lange Titel brechen um und
+     * dürfen nicht über „von …“ laufen (geschätzt, die Schrift kennt erst der Browser)
+     *
+     * Font size and height of the title on the title page: long titles wrap and must not
+     * run over "von …" (by …) (estimated, only the browser knows the font)
+     *
+     * @return array{0: int, 1: int}
+     */
+    private static function titleSize(string $title): array
+    {
+        $length = mb_strlen($title);
+        $size = $length <= 14 ? 96 : ($length <= 40 ? 76 : 56);
+        $perLine = (int) floor(840 / ($size * 0.6));
+        // wordwrap zählt Bytes, darum Umlaute vorher durch einfache Zeichen ersetzen
+        // wordwrap counts bytes, so replace umlauts with plain characters first
+        $lines = substr_count(wordwrap(preg_replace('/[^\x00-\x7F]/u', 'x', $title), $perLine, "\n", true), "\n") + 1;
+
+        return [$size, max(200, (int) ceil($lines * $size * 1.25 + $size * 0.3))];
     }
 
     public function edit(Request $request, Book $book)
@@ -154,7 +177,7 @@ class BookController extends Controller
             'book'  => $book,
             'media' => (object) $media,
             'emoji' => (object) \App\Support\Emoji::embedded($book->pages),
-            'css'   => file_get_contents(public_path('css/book.css')),
+            'css'   => \App\Support\BookFonts::embedded($book->pages) . file_get_contents(public_path('css/book.css')),
             'js'    => file_get_contents(public_path('js/book.js')) . "\n" . file_get_contents(public_path('js/reader.js')),
         ])->render();
 
@@ -171,7 +194,9 @@ class BookController extends Controller
         abort_unless($book->manageableBy($user), 403);
 
         $data = $request->validate([
-            'title'           => ['sometimes', 'string', 'max:120'],
+            // leer erlaubt (Laravel macht daraus null): dann heißt das Buch „Ohne Titel“
+            // empty allowed (Laravel turns it into null): the book is then called “Ohne Titel” (untitled)
+            'title'           => ['sometimes', 'nullable', 'string', 'max:120'],
             'format'          => ['sometimes', Rule::in(array_keys(Book::FORMATS))],
             'sharing'         => ['sometimes', Rule::in([Book::SHARING_PRIVATE, Book::SHARING_TEACHER, Book::SHARING_CLASS])],
             'school_class_id' => ['sometimes', 'nullable', 'integer'],
@@ -198,8 +223,8 @@ class BookController extends Controller
             abort_if($book->kind !== Book::KIND_OWN || $book->isVersion(), 422);
             abort_if($data['sharing'] !== Book::SHARING_PRIVATE && ! $book->school_class_id, 422, __('Dieses Buch gehört zu keiner Klasse.'));
         }
-        if (isset($data['title'])) {
-            $data['title'] = trim($data['title']) ?: __('Ohne Titel');
+        if (array_key_exists('title', $data)) {
+            $data['title'] = trim((string) $data['title']) ?: __('Ohne Titel');
         }
 
         $before = $book->only('title', 'format', 'sharing', 'school_class_id', 'subject_id');
@@ -268,12 +293,21 @@ class BookController extends Controller
         $user = $request->user();
         abort_unless($book->isTemplate() && $book->visibleTo($user), 403);
 
-        $version = Book::where('template_id', $book->id)->where('user_id', $user->id)->first();
-        if (! $version) {
-            $book->load('pages', 'media');
-            $version = $book->duplicateFor($user, asVersion: true);
-            BookLog::record($version, $user, 'version', ['template' => $book->title]);
-        }
+        // In einer Transaktion (IMMEDIATE, config/database.php): Ein Doppelklick auf „Starten“
+        // schickt zwei Anfragen, und jedes Kind bekommt trotzdem genau eine Version
+        // In a transaction (IMMEDIATE, config/database.php): a double click on “Starten” (start)
+        // sends two requests, and every child still gets exactly one version
+        $version = DB::transaction(function () use ($book, $user) {
+            $version = Book::where('template_id', $book->id)->where('user_id', $user->id)->first();
+            if (! $version) {
+                $book->load('pages', 'media');
+                $version = $book->duplicateFor($user, asVersion: true);
+                BookLog::record($version, $user, 'version', ['template' => $book->title]);
+            }
+
+            return $version;
+        });
+
         return redirect()->route('books.edit', $version);
     }
 
@@ -296,7 +330,7 @@ class BookController extends Controller
 
         return $request->expectsJson()
             ? response()->json(['ok' => true, 'submitted' => $book->submitted_at?->format('d.m.Y H:i')])
-            : back()->with('ok', $done ? __('Abgegeben — deine Lehrkraft sieht jetzt, dass du fertig bist.') : __('Abgabe zurückgenommen.'));
+            : back()->with('ok', $done ? __('Abgegeben – deine Lehrkraft sieht jetzt, dass du fertig bist.') : __('Abgabe zurückgenommen.'));
     }
 
     /** Änderungsprotokoll (nur Lehrkräfte und Admins) / Change log (teachers and admins only) */
@@ -362,7 +396,9 @@ class BookController extends Controller
         $pupils = $book->schoolClass
             ? $book->schoolClass->pupils()->get()
             : collect();
-        $versions = Book::where('template_id', $book->id)->with('firstPage')->get()->keyBy('user_id');
+        // nur Kinder, die (noch) in der Klasse sind – sonst hätten „6 von 5 Kindern“ angefangen
+        // only children who are (still) in the class – otherwise “6 of 5 children” would have started
+        $versions = Book::where('template_id', $book->id)->whereIn('user_id', $pupils->pluck('id'))->with('firstPage')->get()->keyBy('user_id');
 
         return view('books.versions', [
             'book'      => $book,

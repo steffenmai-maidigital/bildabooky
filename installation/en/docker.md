@@ -11,19 +11,25 @@ There is a separate guide for Synology and QNAP NAS devices:
 
 - Docker 24 or newer with Docker Compose (`docker compose version`)
 - 1 GB of free RAM, 2 GB of disk space plus room for photos and recordings
-- Internet access **only while building** (Composer downloads Laravel).
+- Internet access to `ghcr.io` for the image (just over 200 MB) and its updates.
   BilDaBooky does not need the internet while running.
 - For camera and microphone: an address with **HTTPS** (see below)
 
-## 1. Get the files
+## 1. Get the Compose file
 
 ```bash
-git clone https://github.com/steffenmai-maidigital/bildabooky.git
+mkdir -p bildabooky/backups
 cd bildabooky
+curl -fLO https://raw.githubusercontent.com/steffenmai-maidigital/bildabooky/main/docker-compose.yml
 ```
 
-Without Git: on GitHub choose **Code → Download ZIP**, unpack it and change
-into the folder.
+You need no other files; the program is in the ready-made image. Without `curl`,
+open the [file on GitHub](https://github.com/steffenmai-maidigital/bildabooky/blob/main/docker-compose.yml)
+and save it to the folder with **Download raw file**.
+
+- The nightly backups end up in `backups`.
+- The folder name becomes the project name, and the volumes with your data are
+  named after it. So do not rename the folder later.
 
 ## 2. Adjust the settings
 
@@ -45,11 +51,10 @@ The full list is in the [README](../../README.en.md).
 ## 3. Start
 
 ```bash
-mkdir -p backups
-docker compose up -d --build
+docker compose up -d
 ```
 
-The first start builds the image and takes a few minutes. Follow the
+The first start downloads the image and takes one to two minutes. Follow the
 progress with:
 
 ```bash
@@ -131,14 +136,41 @@ In detail – including Nginx Proxy Manager and nginx: [reverse-proxy.md](revers
 
 ## Try it without Compose
 
-For a quick look a single container is enough (data is lost when the
-container is removed):
+For a quick look one command is enough. The demo is only reachable from your own
+machine; all data is lost when you stop it with **Ctrl+C**.
 
 ```bash
-docker build -t bildabooky .
-docker run --rm -p 7290:80 -e DEMO_MODE=true bildabooky
+docker run --rm -p 127.0.0.1:7290:80 -e DEMO_MODE=true ghcr.io/steffenmai-maidigital/bildabooky:latest
 ```
 
-Demo logins: teachers `sommer` / `sommer123` and `winter` / `winter123`, students `mia` / `mia` and
-`ben` / `ben`. The admin password is printed in the log (`docker logs <container>`),
-or set it yourself: `-e ADMIN_PASSWORD=…`.
+Demo logins: teachers `sommer` / `sommer123` and `winter` / `winter123`, students
+`mia` / `mia` and `ben` / `ben`. The admin password is in the log that the command
+prints. To choose it yourself, add `-e ADMIN_PASSWORD=…`.
+
+## Building it yourself
+
+Only needed if you change the program yourself.
+
+```bash
+git clone https://github.com/steffenmai-maidigital/bildabooky.git
+cd bildabooky
+mkdir -p backups
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+The build downloads PHP, Laravel and other packages from the internet; the first
+one takes 5 to 20 minutes depending on the machine. The image is then called
+`bildabooky:local`.
+
+- **Offer the source code:** if you run a modified version for others, you must
+  offer them its source code (AGPL). Set `SOURCE_URL` in `docker-compose.yml` to
+  your own repo.
+- **Update:** commit your changes, run `git pull`, then run the same command with
+  `--build` again. Every new version also fetches the PHP packages afresh.
+- **Patches between two versions:** the weekly rebuild only covers the ready-made
+  image. For your own build, build once a month without the cache:
+
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.build.yml build --no-cache
+  docker compose -f docker-compose.yml -f docker-compose.build.yml up -d
+  ```

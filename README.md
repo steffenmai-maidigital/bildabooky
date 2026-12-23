@@ -1,15 +1,46 @@
-# 📚 BilDaBooky — Community Edition
+<img src="public/img/logo.svg" alt="" width="72" height="72">
 
-**Freie, selbst gehostete Buch-Werkstatt für Schüler.**
-Die *Community Edition* ist die vollständige Open-Source-Fassung (AGPL-3.0).
-Kinder gestalten eigene Bücher mit Text, Fotos, Zeichnungen, Tonaufnahmen und
-Stickern – auf dem Tablet, am Laptop oder am Handy. Alle Daten bleiben auf dem
-Server der Schule. Es gibt keine Cloud, kein Tracking, keine fremden Schriften
-und keine Werbung.
+# BilDaBooky – Community Edition
 
-*English version: [README.en.md](README.en.md)*
+**Deutsch** · [English](README.en.md)
 
----
+[![Aktuelle Version](https://img.shields.io/github/v/release/steffenmai-maidigital/bildabooky?label=Version&color=2b6cb0)](https://github.com/steffenmai-maidigital/bildabooky/releases/latest)
+[![Lizenz: AGPL-3.0-or-later](https://img.shields.io/badge/Lizenz-AGPL--3.0--or--later-2b6cb0)](LICENSE)
+[![Docker: amd64, arm64](https://img.shields.io/badge/Docker-amd64%20%C2%B7%20arm64-2b6cb0)](https://github.com/steffenmai-maidigital/bildabooky/pkgs/container/bildabooky)
+
+**Schulkinder gestalten eigene Bücher, und alle Daten bleiben auf dem Server der Schule.**
+
+- **Für Kinder:** Text, Fotos, Zeichnungen, Tonaufnahmen und Sticker auf Tablet, Laptop oder Telefon. Fertige Bücher
+  lassen sich drucken oder als eine HTML-Datei mitnehmen.
+- **Für Lehrkräfte:** Klassenbücher, Vorlagen mit Abgabe und eine Anmeldung, die nur offen ist, wenn die Lehrkraft sie
+  freischaltet.
+- **Für die Schul-IT:** ein Docker-Image mit SQLite, keine Cloud, kein Tracking. Das Schulverzeichnis (LDAP, Active
+  Directory) ist möglich, aber nicht nötig.
+
+![Der Editor von BilDaBooky: links die Werkzeuge, in der Mitte eine Buchseite mit einem Igel, unten alle Seiten](docs/images/bildabooky-editor-de.webp)
+
+Weitere Bilder: [www.mai-digital.de/bildabooky.html](https://www.mai-digital.de/bildabooky.html)
+
+## In zwei Minuten ausprobieren
+
+Voraussetzung ist Docker. Der Befehl lädt das fertige Image (gut 200 MB) und startet es mit Beispieldaten:
+
+```bash
+docker run --rm --name bildabooky-demo -p 127.0.0.1:7290:80 -e DEMO_MODE=true ghcr.io/steffenmai-maidigital/bildabooky:latest
+```
+
+Dann <http://localhost:7290> öffnen und als Lehrkraft `sommer` mit dem Passwort `sommer123` anmelden. Für die Sicht
+eines Kindes unter **Klassen → 🔓 Anmeldung** die Klasse 2b freischalten und sich in einem zweiten Browser als `mia` mit
+dem Passwort `mia` und dem angezeigten Sitzungscode anmelden. `Strg + C` beendet die Demo und löscht ihre Daten.
+
+Dauerhaft betreiben: siehe [Schnellstart](#schnellstart). Alle Anleitungen: [Anleitungen](#anleitungen).
+
+## Gut zu wissen
+
+- Kamera und Mikrofon erlaubt der Browser nur über **HTTPS**. Für den Unterricht gehört deshalb ein Reverse Proxy mit
+  Zertifikat davor.
+- Es gibt kein Hosting-Angebot: Die Schule oder ihr IT-Betreuer betreibt BilDaBooky selbst.
+- Korrekturen gibt es für die neueste Version. Neue Versionen meldet GitHub per E-Mail: **Watch → Custom → Releases**.
 
 ## Warum?
 
@@ -89,26 +120,44 @@ Admins sehen keine Bücher der Kinder, Klassenbücher oder Vorlagen. Unterrichte
 
 ## Schnellstart
 
-Voraussetzung ist Docker mit Compose.
+Voraussetzung ist Docker mit Compose. Eine Datei genügt, das Programm steckt im
+fertigen Image:
 
 ```bash
-git clone https://github.com/steffenmai-maidigital/bildabooky.git
-cd bildabooky
-mkdir -p backups
-docker compose up -d --build
+mkdir -p bildabooky/backups && cd bildabooky
+curl -fLO https://raw.githubusercontent.com/steffenmai-maidigital/bildabooky/main/docker-compose.yml
+docker compose up -d --wait
+docker compose logs app | grep -A1 "Erstes Admin"
 ```
 
-Danach ist BilDaBooky unter <http://localhost:7290> erreichbar.
-Erste Anmeldung als `admin`. Das erste Admin-Passwort wird beim ersten Start **zufällig erzeugt** und steht
-im Protokoll des Containers (`docker compose logs app | grep -A1 "Erstes Admin"`
-bzw. Container Manager → Projekt → Protokoll). Wer lieber ein eigenes
-festlegt, trägt es vorher als `ADMIN_PASSWORD` in die Compose-Datei ein. Das Passwort muss bei der ersten Anmeldung geändert werden.
+Danach ist BilDaBooky unter <http://localhost:7290> erreichbar. Die letzte Zeile zeigt
+das zufällig erzeugte Startpasswort für `admin`; es muss bei der ersten Anmeldung
+geändert werden. Wer lieber ein eigenes festlegt, trägt es vor dem ersten Start als
+`ADMIN_PASSWORD` in die `docker-compose.yml` ein. Dort stehen auch Schulname, Port und Adresse.
 
-**Zum Ausprobieren** in `docker-compose.yml` `DEMO_MODE: "true"` setzen. Dann
-entstehen zwei Lehrkräfte (`sommer` / `sommer123` und `winter` / `winter123`),
+**Update:** `docker compose pull && docker compose up -d`. GitHub baut das Image jeden
+Montag mit aktuellen Patches neu, deshalb lohnt es sich auch ohne neue Versionsnummer.
+Mehr in der Anleitung [Betrieb](installation/betrieb.md).
+
+**Bisher selbst gebaut?** Bis Version 26112001 war das der übliche Weg. Die Daten bleiben beim
+[Umstieg auf das fertige Image](installation/betrieb.md#umstieg-von-einer-selbst-gebauten-installation)
+erhalten.
+
+**Nur ausprobieren:** Dieser Befehl startet eine Demo auf dem eigenen Rechner. Beim
+Beenden mit **Strg+C** gehen ihre Daten verloren.
+
+```bash
+docker run --rm -p 127.0.0.1:7290:80 -e DEMO_MODE=true ghcr.io/steffenmai-maidigital/bildabooky:latest
+```
+
+Es entstehen zwei Lehrkräfte (`sommer` / `sommer123` und `winter` / `winter123`),
 die Klasse 2b mit fünf Fächern, zwei Kinder (`mia` / `mia`, `ben` / `ben`) und
 Beispielbücher. Damit sich die Kinder anmelden können, schaltet eine Lehrkraft
 unter „Klassen → 🔓 Anmeldung“ die Klasse frei und gibt ihnen den Sitzungscode.
+
+Mit Compose geht es genauso: `DEMO_MODE: "true"` in der `docker-compose.yml`. Steht
+der Wert später wieder auf `"false"`, gelten die Demo-Passwörter nicht mehr, und die
+Demo-Lehrkräfte sind gesperrt.
 
 ### Synology (Container Manager)
 
@@ -180,12 +229,12 @@ Unter **Einstellungen → 6 · Sommerferienmodus** (nur Admins):
   aus Vorlagen), Fotos, Tonaufnahmen und Protokolleinträgen; Lehrkräfte und
   Admins bleiben
 - Optionen: Klassenbücher und Vorlagen mitlöschen (Standard: ja), die Klassen
-  selbst löschen (Standard: nein), jedes Jahr am selben Tag wiederholen
+  selbst löschen (Standard: ja), jedes Jahr am selben Tag wiederholen
 - zum Einschalten ist eine Bestätigung nötig; eine Vorschau zeigt, was
   gelöscht würde
 - drei Wochen vorher sehen alle einen Hinweis — Kinder werden gebeten, ihre
   Bücher als Datei mit nach Hause zu nehmen
-- unmittelbar vorher entsteht eine Sicherung `…_vor-sommerferien.zip` im
+- unmittelbar vorher entsteht eine Sicherung `…_before-summer-holiday.zip` im
   Ordner `backups` (wird nach `BACKUP_KEEP_DAYS` wie jede Sicherung gelöscht)
 
 Ausgeführt wird über den Zeitplan-Container; läuft keiner, prüft BilDaBooky
@@ -230,7 +279,7 @@ Schema entsprechen.
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | admin / *(leer = zufällig, steht im Protokoll)* | erster Zugang, nur beim allerersten Start |
 | `LDAP_HOST`, `LDAP_PORT`, `LDAP_SSL`, `LDAP_BASE_DN`, `LDAP_USERNAME`, `LDAP_PASSWORD`, … | *(leer)* | optionale Startwerte für das Schulverzeichnis; gepflegt wird alles unter **Einstellungen → 9** (siehe `.env.example`) |
 | `REQUIRE_2FA_ROLES` | *(leer)* | Startwert: z. B. `admin,teacher` setzt die Zwei-Faktor-Stufe dieser Gruppen auf Pflicht; danach unter **Einstellungen → 8** pflegbar (nie für Kinder) |
-| `DEMO_MODE` | false | legt Beispieldaten an |
+| `DEMO_MODE` | false | `true` legt Beispieldaten an, nur zum Ausprobieren |
 | `SOURCE_URL` | *(leer)* | Link zum Quellcode in der Fußzeile (siehe Lizenz) |
 | `COMMUNITY_URL` | = `SOURCE_URL` | weitere Seite für Fragen, wird unter „Hilfe → Support“ angezeigt |
 | `GITHUB_URL` | GitHub-Projekt | Quellcode und Fehlermeldungen, unter „Hilfe → Support“ (leer = ausblenden) |
@@ -239,6 +288,7 @@ Schema entsprechen.
 | `LOG_DAILY_DAYS` | 30 | so lange bleiben die Tagesprotokolle liegen |
 | `FRESH_DB` | 0 | `1` löscht beim Start Datenbank **und** Medien. Danach sofort wieder auf `0` stellen. |
 | `TRUSTED_PROXIES` | interne Netze | Reverse Proxys, deren Angaben (echte IP, HTTPS) geglaubt werden; `*` = allen vertrauen (nicht empfohlen) |
+| `APP_TIMEZONE` | Europe/Berlin | Zeitzone für Uhrzeiten und nächtliche Aufgaben; bei beiden Diensten gleich |
 
 Der `APP_KEY` wird beim ersten Start erzeugt und im Datenvolume abgelegt
 (`/data/.app_key`). Damit bleiben Anmeldungen, Zwei-Faktor-Geheimnisse und
@@ -257,29 +307,30 @@ nicht: Den Schlüssel getrennt aufbewahren (z. B. im Passwortmanager).
 
 Wiederherstellen und Umziehen: siehe [installation/betrieb.md](installation/betrieb.md).
 
-## Versionen und Docker-Abbilder
+## Versionen und Docker-Images
 
 Versionsnummern folgen dem Schema **JJMMTTNN**: Datum plus laufende Nummer
 des Tages. `26101101` ist die erste Version am 11.10.2026, `26101102` die
 zweite an diesem Tag.
 
-Jeder Bau erzeugt das Docker-Abbild **`bildabooky:latest`**. Eine
-veröffentlichte Version bekommt zusätzlich ihre Nummer als Tag, z. B.
-**`bildabooky:26101101`**. Alte Abbilder bleiben so als Rückweg erhalten
-(siehe [Betrieb](installation/betrieb.md#zurück-zu-einer-älteren-version)).
+Das Image gibt es für Intel/AMD und ARM:
 
-Für jede Version baut GitHub das Abbild außerdem für Intel/AMD und ARM und
-legt es als `ghcr.io/steffenmai-maidigital/bildabooky:<version>` und
-`:latest` in die Paketablage. Solange das Repo privat ist, ist auch das
-Paket privat.
+| Name | Inhalt |
+|---|---|
+| `ghcr.io/steffenmai-maidigital/bildabooky:latest` | die neueste Version |
+| `ghcr.io/steffenmai-maidigital/bildabooky:<version>` | eine bestimmte Version, z. B. `:26112001` |
 
-Neue Versionen veröffentlichen die Betreuer; was sich in jeder Version ändert,
-steht im [CHANGELOG](CHANGELOG.md).
+GitHub baut die neueste Version jeden Montag neu, damit aktuelle Patches für PHP,
+Debian und die PHP-Pakete hineinkommen. Am Programm ändert der Neubau nichts. Wie
+man eine Version festhält oder zurückgeht, steht unter
+[Betrieb](installation/betrieb.md#versionen), wie man ein Image prüft, in der
+[SECURITY.md](SECURITY.md#image-prüfen). Was sich in jeder Version ändert, steht im
+[CHANGELOG](CHANGELOG.md).
 
 ## Entwicklung
 
 ```bash
-docker build -t bildabooky:dev .
+docker build --pull -t bildabooky:dev .
 docker run --rm -p 7290:80 -e DEMO_MODE=true -e APP_DEBUG=true bildabooky:dev
 ```
 
@@ -324,8 +375,9 @@ Ihr dürft BilDaBooky frei nutzen, verändern und weitergeben. Wer eine
 dieser Fassung anbieten. Dafür gibt es `SOURCE_URL`: Der Link erscheint in der
 Fußzeile.
 
-**Sticker und Symbole:** [Twemoji](https://github.com/jdecked/twemoji)
-© Twitter, Inc und weitere Mitwirkende, lizenziert unter
-[CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-(`public/img/emoji/`, siehe die dortige `LIZENZ.txt`).
+**Fremde Bestandteile** stehen mit ihren Lizenzen in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), darunter die Sticker und Symbole:
+[Twemoji](https://github.com/jdecked/twemoji) © Twitter, Inc und weitere Mitwirkende,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+© 2026 Steffen Mai

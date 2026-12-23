@@ -28,6 +28,7 @@
                         @if($z['submitted'])<span class="badge ok">✓ {{ __(':n abgegeben', ['n' => $z['submitted']]) }}</span>@endif
                     </span>
                 </summary>
+                <div class="section-groups">
                 @foreach($z['groups'] as $g)
                     <div class="section-group" data-group="{{ $g['key'] }}">
                         <h4 class="group-title">{{ $g['symbol'] }} {{ $g['title'] }} <span class="count">{{ $g['books']->count() }}</span></h4>
@@ -40,6 +41,7 @@
                         </div>
                     </div>
                 @endforeach
+                </div>
             </details>
         @endforeach
     </div>

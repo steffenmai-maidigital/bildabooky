@@ -14,6 +14,9 @@ return [
             'database'                => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix'                  => '',
             'prefix_indexes'          => null,
+            // Keine Werte (Namen, Angaben) in Fehlermeldungen und damit im Anwendungsprotokoll
+            // No values (names, details) in error messages and thus in the application log
+            'mask_bindings_in_exception_messages' => true,
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
             'busy_timeout'            => 10000,
             'journal_mode'            => 'wal',

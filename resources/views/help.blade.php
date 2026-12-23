@@ -8,16 +8,16 @@
         <h2 style="margin-top:0">📘 {{ __('Kurzanleitung') }}</h2>
         <ul class="help-list">
             <li>📚 {{ __('In der Bibliothek auf „Neues Buch“ tippen, einen Namen und eine Form wählen.') }}</li>
-            <li>➕ {{ __('Links (am Handy unten) etwas hinzufügen: Text, Foto, Kamera, Malen, Ton, Sticker, Form oder Seitenfarbe.') }}</li>
+            <li>➕ {{ __('Links etwas hinzufügen (am Handy und am hochkant gehaltenen Tablet unten): Text, Foto, Kamera, Malen, Ton, Sticker, Form oder Seitenfarbe.') }}</li>
             <li>👆 {{ __('Etwas antippen, um es zu verschieben. Mit dem runden Griff unten rechts änderst du die Größe, mit dem Pfeil oben drehst du.') }}</li>
             <li>✏️ {{ __('Einen Text zweimal antippen, um ihn zu schreiben.') }}</li>
-            <li>↶ {{ __('Vertippt? Oben auf „Rückgängig“ tippen. Gespeichert wird automatisch.') }}</li>
+            <li>@include('partials.icon', ['name' => 'undo']) {{ __('Vertippt? Oben auf „Rückgängig“ tippen. Gespeichert wird automatisch.') }}</li>
             <li>📖 {{ __('Mit „Lesen“ blätterst du durch dein Buch und hörst die Töne.') }}</li>
             <li>💾 {{ __('Über „⋯“ beim Buch kannst du es drucken oder als Datei mit nach Hause nehmen.') }}</li>
             @if($user->isPupil())
                 <li>🔑 {{ __('Unter „Konto“ änderst du dein Passwort und blendest Cara für dich ein oder aus.') }}</li>
             @endif
-            <li>🌐 {{ __('Oben rechts wählst du die Sprache; ◐ schaltet zwischen hell und dunkel um.') }}</li>
+            <li>🌐 {{ __('Oben rechts wählst du die Sprache; ◐ schaltet zwischen hell und dunkel um. Am Handy und am Tablet öffnest du beides mit dem runden Knopf, auf dem dein Anfangsbuchstabe steht.') }}</li>
             @if($user->canLead())
                 <li>👥 {{ __('Unter „Benutzer“ legst du ganze Klassenlisten auf einmal an und druckst Anmeldekarten.') }}</li>
                 <li>🏫 {{ __('Unter „Klassen“ findest du die Bücher deiner Klasse, schaltest die Anmeldung frei und kannst Karten neu drucken.') }}</li>
@@ -47,7 +47,7 @@
             <tr><th>PHP / Laravel</th><td>{{ PHP_VERSION }} / {{ app()->version() }}</td></tr>
             <tr><th>{{ __('Anmeldung') }}</th><td>{{ __('eigene Konten') }}@if($directory) + {{ __('Schulverzeichnis für Lehrkräfte und Admins') }}@endif</td></tr>
             <tr><th>{{ __('Dein Konto') }}</th><td>{{ $user->origin() }}@unless($user->isPupil()) · {{ __('Zwei-Faktor') }}: {{ $user->hasTwoFactor() ? __('eingeschaltet') : __('nicht eingerichtet') }}@endunless · <a href="{{ route('account') }}">{{ __('Mein Konto') }}</a></td></tr>
-            <tr><th>{{ __('Software-Lizenz') }}</th><td>GNU AGPL-3.0 — {{ __('freie Software, darf von allen genutzt und verändert werden') }}</td></tr>
+            <tr><th>{{ __('Software-Lizenz') }}</th><td>GNU AGPL-3.0 – {{ __('freie Software, darf von allen genutzt und verändert werden') }}</td></tr>
             <tr><th>{{ __('Sticker und Symbole') }}</th><td><a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener">Twemoji</a> © Twitter, Inc {{ __('und weitere Mitwirkende') }} — <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC-BY 4.0</a></td></tr>
             <tr><th>{{ __('Systemmodus') }}</th><td>{{ config('bildabooky.demo') ? __('Demo-Modus aktiv') : __('Produktivsystem') }}@if(config('bildabooky.test_system')) · <strong style="color:var(--danger)">TESTSYSTEM</strong>@endif</td></tr>
         </table>
@@ -74,7 +74,7 @@
         @elseif($rawKey)
             <p style="color:var(--danger)">{{ __('Der hinterlegte Lizenzschlüssel entspricht nicht dem gültigen Schema.') }}</p>
         @else
-            <p>{{ __('Community Edition — freie Open-Source-Fassung, vollständig und ohne Einschränkungen nutzbar.') }}</p>
+            <p>{{ __('Community Edition – freie Open-Source-Fassung, vollständig und ohne Einschränkungen nutzbar.') }}</p>
             <p class="hint" style="margin-bottom:0">{{ __('Es ist keine Lizenz gepflegt. Administratoren können Schule und Lizenzschlüssel unter Einstellungen → Lizenz hinterlegen.') }}</p>
         @endif
     </div>
@@ -95,7 +95,7 @@
     {{-- 5 · Änderungshistorie / Change history --}}
     <div class="panel">
         <h2 style="margin-top:0">📋 {{ __('Änderungshistorie') }}</h2>
-        <p style="margin:0">{{ __('Was in welcher Version neu ist, steht im') }} <a href="{{ route('help.doc', 'changelog') }}">{{ __('Changelog') }}</a> — {{ __('aktuell installiert') }}: {{ config('version.number') }}.</p>
+        <p style="margin:0">{{ __('Was in welcher Version neu ist, steht im') }} <a href="{{ route('help.doc', 'changelog') }}">{{ __('Changelog') }}</a> – {{ __('aktuell installiert') }}: {{ config('version.number') }}.</p>
     </div>
 
     {{-- 6 · Letzte Fehler (Admins) / Recent errors (admins) --}}

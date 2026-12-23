@@ -41,7 +41,7 @@ class ClassDeletion
             $backup = basename(Backup::create(config('bildabooky.backup.path'), 'before-class-' . \Illuminate\Support\Str::slug($class->name)));
         } catch (Throwable $e) {
             Log::error('Klasse löschen: Sicherung fehlgeschlagen, nichts gelöscht: ' . $e->getMessage());
-            throw $e;
+            throw new BackupFailed($e->getMessage(), previous: $e);
         }
 
         $pupils = $class->pupils()->pluck('id');

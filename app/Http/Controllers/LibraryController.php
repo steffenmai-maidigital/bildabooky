@@ -82,7 +82,7 @@ class LibraryController extends Controller
                     // eigene Versionen stehen bei ihrer Aufgabe, nicht noch einmal unter „Meine Bücher“
                     // own versions are shown with their assignment, not again under “My books”
                     $mine = $mine->reject(fn ($b) => $myVersionMap->has($b->template_id))->values();
-                    $sections[] = ['key' => 'assignments', 'symbol' => '📝', 'title' => __('Aufgaben'), 'notice' => __('Vorlagen deiner Lehrkraft — jedes Kind gestaltet seine eigene Version.'),
+                    $sections[] = ['key' => 'assignments', 'symbol' => '📝', 'title' => __('Aufgaben'), 'notice' => __('Vorlagen deiner Lehrkraft – jedes Kind gestaltet seine eigene Version.'),
                         'books' => $templates, 'myVersions' => $myVersionMap];
                 }
 
@@ -168,13 +168,35 @@ class LibraryController extends Controller
                     'key'     => 'k' . $class->id . '-pupils',
                     'symbol'  => '🧒',
                     'title'   => __('Klasse :name', ['name' => $class->name]) . ' · ' . __('Bücher der Kinder'),
-                    'notice'  => __('Nach Kindern sortiert. Du siehst als Lehrkraft alle Bücher — auch die, die (noch) nicht geteilt sind.'),
+                    'notice'  => __('Nach Kindern sortiert. Du siehst als Lehrkraft alle Bücher – auch die, die (noch) nicht geteilt sind.'),
                     'books'   => $pupilBooks->flatten(1),
                     'pupils'  => $rows,
                     'without' => $without,
                     'empty'   => __('In dieser Klasse sind noch keine Kinder.'),
                     'class'   => $class->id,
                 ];
+            }
+
+            // Admins: eigene Bücher der anderen Lehrkräfte und Admins, je Person (Book::isTeachersOwn);
+            // eingeklappt, weil man sie nur selten braucht (z. B. wenn jemand die Schule verlässt)
+            // Admins: own books of the other teachers and admins, per person (Book::isTeachersOwn);
+            // collapsed because they are rarely needed (e.g. when someone leaves the school)
+            if ($user->isAdmin()) {
+                $owned = Book::with($with)->teachersOwn()->where('user_id', '!=', $user->id)->latest('updated_at')->get();
+                if ($owned->isNotEmpty()) {
+                    $sections[] = [
+                        'key'       => 'teachers-own',
+                        'symbol'    => '🧑‍🏫',
+                        'title'     => __('Eigene Bücher der Lehrkräfte'),
+                        'notice'    => __('Nur Admins sehen diese Liste. Andere Lehrkräfte und Kinder sehen ein Buch erst, wenn es geteilt ist.'),
+                        'books'     => $owned,
+                        'groups'    => $owned->groupBy('user_id')->map->values()
+                            ->sortBy(fn ($books) => mb_strtolower($books->first()->owner->last_name . ' ' . $books->first()->owner->first_name))
+                            ->map(fn ($books, $id) => ['key' => 'teacher-' . $id, 'symbol' => '👤', 'title' => $books->first()->owner->name, 'books' => $books, 'showAuthor' => false])
+                            ->values()->all(),
+                        'collapsed' => true,
+                    ];
+                }
             }
         }
 

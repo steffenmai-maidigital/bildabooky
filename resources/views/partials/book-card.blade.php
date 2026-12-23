@@ -10,6 +10,9 @@
     // Vorschau: bei einer Aufgabe zeigt das Kind seine eigene Version, sobald es sie angefangen hat
     // Preview: for an assignment the pupil sees their own version once they have started it
     $preview = $mine ?? $book;
+    // Hauptknopf: beim eigenen Buch, im Klassenbuch und bei der eigenen Aufgabe weiterarbeiten, sonst lesen
+    // Main button: carry on working in one's own book, the class book and one's own assignment, otherwise read
+    $editFirst = $canEdit && ($book->user_id === $me->id || $book->isClassBook());
     $stamp = $preview->isVersion() ? ($preview->submitted_at ? 'submitted' : ($preview->isReturned() ? 'returned' : null)) : null;
 @endphp
 <div class="book-card" data-subject="{{ $book->subject_id ?? 0 }}">
@@ -21,6 +24,9 @@
         @elseif($stamp === 'returned')
             <span class="stamp returned" aria-hidden="true">↩ {{ __('zurückgegeben') }}</span>
         @endif
+    </div>
+    <div class="book-title-row">
+        <div class="title">{{ $book->title }}</div>
         <details class="card-menu">
             <summary aria-label="{{ __('Mehr') }}" title="{{ __('Mehr') }}">⋯</summary>
             <div class="menu">
@@ -54,7 +60,6 @@
             </div>
         </details>
     </div>
-    <div class="title">{{ $book->title }}</div>
     <div class="meta">
         @if($book->subject && ! ($withoutSubject ?? false))<span class="badge subject">{{ $book->subject->symbol }} {{ $book->subject->name }}</span>@endif
         @if($book->isClassBook())<span class="badge kind">👥 {{ __('Klassenbuch') }}</span>
@@ -81,10 +86,10 @@
         @if($pupilTemplate)
             <form method="post" action="{{ route('books.start', $book) }}" class="inline-form">@csrf
                 <button class="small primary">{{ $mine ? __('Weiter') : __('Starten') }}</button></form>
-            <a class="btn small blue" href="{{ route('books.read', $preview) }}" @if($mine) title="{{ __('Deine Version ansehen') }}" @endif>👀 {{ __('Ansehen') }}</a>
+            <a class="btn small" href="{{ route('books.read', $preview) }}" title="{{ $mine ? __('Deine Version ansehen') : __('Ansehen') }}">👀 <span class="read-word">{{ __('Ansehen') }}</span></a>
         @else
-            <a class="btn small blue" href="{{ route('books.read', $book) }}">📖 {{ __('Lesen') }}</a>
-            @if($canEdit)<a class="btn small primary" href="{{ route('books.edit', $book) }}">✏️ {{ __('Bearbeiten') }}</a>@endif
+            <a class="btn small {{ $editFirst ? '' : 'primary' }}" href="{{ route('books.read', $book) }}" title="{{ __('Lesen') }}">📖 <span class="{{ $editFirst ? 'read-word' : '' }}">{{ __('Lesen') }}</span></a>
+            @if($canEdit)<a class="btn small {{ $editFirst ? 'primary' : '' }}" href="{{ route('books.edit', $book) }}" title="{{ __('Bearbeiten') }}">✏️ <span class="{{ $editFirst ? '' : 'read-word' }}">{{ __('Bearbeiten') }}</span></a>@endif
         @endif
     </div>
     @if($shareable)
@@ -101,7 +106,7 @@
                     @csrf @method('patch')
                     <input type="hidden" name="sharing" value="{{ $book->sharing === $level ? 'private' : $level }}">
                     <button class="share-button {{ $on ? 'on' : '' }}" aria-pressed="{{ $on ? 'true' : 'false' }}" aria-label="{{ $long }}"
-                            title="{{ $level === 'teacher' && $book->sharing === 'class' ? __('Mit der Klasse geteilt — die Lehrkraft sieht es auch.') : $long }}"
+                            title="{{ $level === 'teacher' && $book->sharing === 'class' ? __('Mit der Klasse geteilt – die Lehrkraft sieht es auch.') : $long }}"
                             @if($level === 'teacher' && $book->sharing === 'class') disabled @endif>{{ $icon }} {{ $short }}</button>
                 </form>
             @endforeach

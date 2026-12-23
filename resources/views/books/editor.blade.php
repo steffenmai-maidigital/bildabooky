@@ -7,7 +7,7 @@
 @section('fullscreen')
 <div class="ed" id="ed">
     <header class="ed-header">
-        <a class="ed-button" href="{{ route('home') }}" title="{{ __('Zur Bibliothek') }}">‹ <span class="ed-wide-only">{{ __('Bibliothek') }}</span></a>
+        <a class="ed-button" href="{{ route('home') }}" title="{{ __('Zur Bibliothek') }}">@include('partials.icon', ['name' => 'back']) <span class="ed-wide-only">{{ __('Bibliothek') }}</span></a>
         <input class="ed-title" id="ed-title" value="{{ $book->title }}" maxlength="120" aria-label="{{ __('Buchtitel') }}" @unless($rights['manage']) readonly @endunless>
         @if($rights['collaborative'])<span class="ed-others" id="ed-others" title="{{ __('Gerade dabei') }}"></span>@endif
         <span class="ed-status" id="ed-status" aria-live="polite"></span>
@@ -15,7 +15,7 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
             <span class="ed-wide-only">{{ __('Protokoll') }}</span></a>@endif
         <button class="ed-button ed-explain" id="ed-explain" type="button" title="{{ __('Erklär-Modus') }}" aria-pressed="false">❓</button>
-        <button class="ed-button" id="ed-undo" title="{{ __('Rückgängig (Strg+Z)') }}" disabled>↶</button>
+        <button class="ed-button" id="ed-undo" title="{{ __('Rückgängig (Strg+Z)') }}" disabled>@include('partials.icon', ['name' => 'undo'])</button>
         <button class="ed-button" id="ed-settings" title="{{ __('Buch-Einstellungen') }}">⚙️</button>
         @if($rights['canSubmit'])
             <button class="ed-button ed-submit-button" id="ed-submit" type="button" data-submitted="{{ $book->submitted_at?->format('d.m.Y H:i') }}"><span class="ed-submit-symbol">✅</span> <span class="ed-wide-only ed-submit-word">{{ __('Abgeben') }}</span></button>
@@ -35,7 +35,7 @@
     @endif
     <div class="ed-middle">
         <nav class="ed-tools" aria-label="{{ __('Hinzufügen') }}">
-            <button data-tool="text" title="{{ __('Text') }}"><b>Aa</b><span>{{ __('Text') }}</span></button>
+            <button data-tool="text" title="{{ __('Text') }}"><b class="ed-letters">Aa</b><span>{{ __('Text') }}</span></button>
             <button data-tool="photo" title="{{ __('Foto') }}"><b data-emoji="🖼️">🖼️</b><span>{{ __('Foto') }}</span></button>
             <button data-tool="camera" title="{{ __('Kamera') }}"><b data-emoji="📷">📷</b><span>{{ __('Kamera') }}</span></button>
             <button data-tool="paint" title="{{ __('Malen') }}"><b data-emoji="✏️">✏️</b><span>{{ __('Malen') }}</span></button>
@@ -82,8 +82,8 @@
     @endif
 
     @if($rights['manage'])
-        <label>{{ __('Format') }}</label>
-        <div class="format-choice">
+        <p class="label" id="ed-format-label">{{ __('Format') }}</p>
+        <div class="format-choice" role="radiogroup" aria-labelledby="ed-format-label">
             @foreach(['portrait' => [34, 48, __('Hoch')], 'square' => [44, 44, __('Quadrat')], 'landscape' => [52, 37, __('Quer')]] as $k => [$w, $h, $t])
                 <label><input type="radio" name="ed-format" value="{{ $k }}" @checked($book->format === $k)><i style="width:{{ $w }}px;height:{{ $h }}px"></i>{{ $t }}</label>
             @endforeach
@@ -99,8 +99,8 @@
     @endif
 
     @if($rights['share'])
-        <label>{{ __('Teilen') }}</label>
-        <div class="share" id="ed-share" data-sharing="{{ $book->sharing }}">
+        <p class="label" id="ed-share-label">{{ __('Teilen') }}</p>
+        <div class="share" id="ed-share" role="group" aria-labelledby="ed-share-label" data-sharing="{{ $book->sharing }}">
             <button type="button" class="share-button" data-level="teacher">🍎 {{ __('Mit der Lehrkraft teilen') }}</button>
             <button type="button" class="share-button" data-level="class">👥 {{ __('Mit der Klasse teilen') }}</button>
         </div>
@@ -143,6 +143,7 @@
             },
             rights: @json($rights),
             owner: @json($owner),
+            user: @json(auth()->id()),
             csrf: @json(csrf_token()),
         };
     </script>

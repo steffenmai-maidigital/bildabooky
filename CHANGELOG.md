@@ -3,9 +3,106 @@
 Format angelehnt an „Keep a Changelog“. Versionsnummern im Schema
 **JJMMTTNN**: Datum plus laufende Nummer des Tages (26101101 = erste
 Version am 11.10.2026). Neue Einträge kommen unter „Unveröffentlicht“;
-`tools/release.sh` macht daraus die nächste Version.
+bei der Veröffentlichung wird daraus die nächste Version.
 
 ## [Unveröffentlicht]
+
+## [26122301] — 2026-12-23
+
+**Vor dem Update lesen:**
+
+- **BilDaBooky kommt jetzt als fertiges Image.** Bisher hat jede Installation das Image selbst gebaut. Wer schon eine hat, steigt **einmal** um: eigene `docker-compose.yml` sichern, die neue Datei holen, eigene Werte übertragen, `docker compose pull && docker compose up -d`. Daten, Konten und Einstellungen bleiben, solange der Projektordner seinen Namen behält. Ein `APP_KEY` aus der alten Datei muss mit. Schritt für Schritt: `installation/betrieb.md`, „Umstieg von einer selbst gebauten Installation“. **`git pull` bricht ohne diese Schritte ab**, wenn die `docker-compose.yml` angepasst ist.
+
+### Neu
+
+- **Fertiges Image als Normalfall:** Für eine Installation genügt die Datei `docker-compose.yml`. Der erste Start lädt das Image (gut 200 MB) von `ghcr.io`, statt es minutenlang zu bauen. Updates kommen mit `docker compose pull && docker compose up -d`; die eigene Compose-Datei bleibt dabei unverändert.
+- **Jeden Montag aktuelle Patches:** GitHub baut das Image der neuesten Version wöchentlich neu, mit den Patches für PHP, Debian und die PHP-Pakete. Ein Update lohnt sich deshalb auch ohne neue Versionsnummer.
+- **Image prüfbar:** Am Image hängen Stückliste (SBOM) und Herkunftsnachweis. Wie man sie ansieht, steht in `SECURITY.md`.
+- **Selbst bauen** geht weiter, mit `docker-compose.build.yml`. Anleitung: `installation/docker.md`, „Selbst bauen“.
+- **Zustand auf einen Blick:** `docker ps` und die Oberfläche von DSM zeigen, ob die Anwendung antwortet (Zustandsprüfung in `docker-compose.yml`).
+- **Eigene Bücher der Lehrkräfte (Admins):** Ganz unten in der Bibliothek steht für Admins eine eingeklappte Liste der eigenen Bücher aller anderen Lehrkräfte und Admins, je Person geordnet. Bisher durften Admins diese Bücher öffnen, fanden sie aber nicht.
+- **Abgemeldet mitten im Buch:** Endet die Anmeldung, während der Editor offen ist (Sitzung der Klasse vorbei, Passwort geändert), sagt ein Fenster Bescheid. Nach dem erneuten Anmelden im selben Tab öffnet sich das Buch wieder, und Text, Sticker und eine angefangene Zeichnung sind wieder da. Der Entwurf liegt nur in diesem Tab und nur für dieses Konto.
+
+### Geändert
+
+- `docker-compose.yml` lädt `ghcr.io/steffenmai-maidigital/bildabooky:latest`; `build: .` ist entfallen. Wer Updates selbst bestimmen will, trägt bei beiden Diensten eine Versionsnummer ein.
+- **Zurück zu einer älteren Version:** Statt eines selbst gebauten Images trägt man die alte Nummer ein, Docker lädt sie von `ghcr.io`. Die Datenbank von vor dem Update gehört weiter dazu.
+- **Einstellungen: alles oder nichts.** Passt eine Angabe nicht (z. B. ein Gruppenname, den es im Verzeichnis mehrfach gibt), wird nichts gespeichert, und alle Eingaben bleiben stehen, auch entfernte Haken. Bisher war der Rest schon gespeichert. Nur das Passwort des Servicekontos muss man dann noch einmal eingeben.
+- **Cara bei gesperrtem Konto:** Sie sagt, wer das Konto wieder freigibt, statt „Prüf deine Angaben“. Nach zu vielen Versuchen rät sie zu warten.
+- **Telefon:** Benutzer, Klassen, Fächer und Versionen der Kinder stehen als Karten untereinander statt in einer Tabelle zum Querschieben. Der Editor hat zwei Kopfzeilen, damit Titel und „Lesen“ immer erreichbar sind.
+- Klassenlisten: höchstens 60 Kinder auf einmal. Sind es mehr oder ist eine Zeile zu lang, sagt das eine Meldung, und die Liste bleibt stehen. Bisher fielen solche Zeilen still weg.
+- Lehrkraft löschen: Die Seite nennt vorher Klassenbücher und Vorlagen, die mit gelöscht würden, und verweist auf „Konto aktiv“.
+- Demo-Modus: Die Anmeldeseite sagt dazu, dass eine Lehrkraft die Klasse freischaltet, bevor sich die Demo-Kinder anmelden können.
+- Titelseite neuer Bücher: Lange Titel sind kleiner und laufen nicht mehr über „von …“.
+- Sicherung: Fotos und Töne werden ohne erneutes Komprimieren abgelegt. Das geht deutlich schneller, vor allem auf einem NAS.
+- Vorlage für die Datenschutzerklärung: nennt jetzt auch die Anmelde-Sitzungen (60 Tage), die Anmeldekarte, das Cookie für die Sprache und die Frist für entfernte Medien.
+- **Caras Schwanz:** Schläft sie eingerollt, liegt der Schwanz jetzt vorn um die Pfoten und läuft unter dem Kinn spitz aus. Vorher war er ein gleich dicker Strich, der wie eine zweite Umrisslinie aussah und rechts überstand.
+- **Caras Sätze durchgesehen** (Sinn und Sprache, alle vier Sprachen): Die Bibliothek sagt bei Tipps für den Editor dazu „Im Buch …“. Benutzerliste: Kinder mit 🪪 haben eine Anmeldekarte, die man neu druckt. Auf der Anmeldeseite gibt bei vergessenem Passwort die Lehrkraft oder der Admin ein neues. Im fremden Buch heißt es „Das ist das Buch von …“. Dazu kleinere Sprachfehler („doppeln“ → mit „Doppeln“ kopieren, „drin“, „Farbvorschau“ → „Unter „Farben“ …“, Fehlersatz „Etwas stimmt nicht.“). Englisch: Der Knopf „Schlafen legen“ heißt „Let her sleep“ statt „Put to sleep“ (bei Tieren „einschläfern“), Französisch „Laisser dormir“.
+- **Neue Gestaltung.** Bücher stehen als Bücher im Regal: Ein Tipp auf den Titel öffnet das Buch, der wichtigste Knopf ist farbig, Teilen ist ein ruhiger Schalter mit Häkchen. Anmeldung, leere Bibliothek und Fehlerseiten gehören zum selben Bild. Farben und Logo der Schule wirken weiter; die Akzentfarbe bleibt auch als Schrift lesbar, zum Beispiel Gelb oder Dunkelgrün.
+- **Eigene Schriften auf jedem Gerät:** Bisher nahm jedes Gerät seine eigenen Schriften, und dasselbe Buch sah auf iPad, Windows und Chromebook verschieden aus. Jetzt liefert BilDaBooky die Schriften mit (SIL Open Font License, siehe `THIRD-PARTY-NOTICES.md`), auch in der HTML-Datei zum Mitnehmen. **Vorhandene Bücher sehen in der Schrift etwas anders aus**; Größe und Zeilenabstand bleiben, und Texte brauchen fast nie mehr Zeilen als bisher auf dem iPad.
+- **Editor:** Werkzeuge haben eigene Farben, Schrift und Stil zeigen sich selbst („Aa“ in jeder Schrift, ein dickes und ein schräges „A“ statt „B“ und „I“). Am hochkant gehaltenen Tablet liegen die Werkzeuge unten, die Seite ist dadurch größer. Beim Malen verschwinden alle Leisten, die nicht zum Malen gehören. Am Telefon rückt das ausgewählte Teil über das Blatt mit den Eigenschaften. Auf niedrigen Bildschirmen (Chromebook, iPad quer mit Tableiste) rücken die Werkzeuge zusammen oder stehen zweispaltig, damit alle acht sichtbar bleiben.
+- **Kopfzeile am Telefon und am hochkant gehaltenen Tablet:** eine Zeile plus Menü. Sprache, Hell/Dunkel und Abmelden liegen hinter dem Knopf mit dem Anfangsbuchstaben.
+- **Cara verdeckt nichts mehr:** Auf der Anmeldeseite liegt sie auf dem Regalbrett, am Telefon am Ende der Seite, im Editor neben der Buchseite.
+- **Anmeldekarten:** Karte und Anmeldeseite zeigen dieselben Zeichen und dasselbe Wort (🙂 Benutzername, 🔑 Passwort), damit Leseanfänger sie wiederfinden. Auf eine A4-Seite passen acht Karten statt sechs.
+- **Einstellungen:** Sprungmarken zu den Abschnitten, und „Speichern“ bleibt beim Rollen sichtbar.
+- Der Sitzungscode ist groß genug für die Tafel.
+
+### Behoben
+
+- Der Zeitplan-Container stoppt sauber. Bisher wartete Docker 10 Sekunden und beendete ihn dann hart, auch mitten in einer Sicherung.
+- Editor: Scheiterte das Speichern einer Zeichnung (z. B. kein WLAN), war sie weg. Jetzt bleibt sie im Malmodus, und „Fertig“ versucht es erneut.
+- Editor: Schloss man die Tonaufnahme mit Escape oder einem Tipp daneben, lief das Mikrofon weiter. Jetzt geht es immer aus, und ein Tipp daneben schließt das Fenster nicht mehr.
+- Editor: Wechselte man die Seite, während ein Foto hochlud, verschwand es; eine Zeichnung landete auf der falschen Seite. Beides kommt jetzt auf die Seite, auf der es begonnen wurde.
+- Editor am Telefon: „Nicht gespeichert“ war unsichtbar. Fehler stehen jetzt als Streifen unter der Kopfzeile.
+- Editor: Die aktuelle Seite in der Seitenleiste und die gewählte Farbe waren nicht mehr markiert.
+- Editor: Ein geleerter Titel ergab eine Fehlermeldung (jetzt „Ohne Titel“), und ein Titel ging verloren, wenn man sofort auf „Lesen“ tippte.
+- Klassenbuch: Speicherten zwei Kinder dicht hintereinander zweimal dieselbe Seite, konnte eine eigene Änderung verloren gehen.
+- Wurde die Sitzung der Klasse verlängert, lud die Seite der Kinder zur alten Endzeit trotzdem neu. Jetzt fragt die Uhr nach und läuft weiter.
+- Doppelt getippt: „Starten“ legte zwei Versionen einer Aufgabe an, „Neues Buch“ zwei Bücher und „Anlegen“ die Klassenliste doppelt. Formulare gehen jetzt nur einmal ab, und je Kind und Aufgabe gibt es genau eine Version.
+- Klassenliste: Brach das Anlegen mittendrin ab, blieb eine halbe Klasse ohne Zugangsdaten zurück. Jetzt werden alle Kinder angelegt oder keines.
+- „6 von 5 Kindern haben angefangen“: Die Übersicht der Versionen zählt nur noch Kinder der Klasse.
+- Sommerferienmodus mit jährlicher Wiederholung: War BilDaBooky länger als ein Jahr aus, lag der nächste Termin schon in der Vergangenheit, und neue Schülerkonten wären gleich wieder gelöscht worden.
+- Vor dem Löschen einer Klasse und vor dem Sommerferienmodus: Lässt sich die Sicherung nicht vollständig schreiben (z. B. Platte voll), wird nichts gelöscht.
+- `bildabooky:prune-media` lässt die Medien eines Buchs unangetastet, wenn sich eine seiner Seiten nicht lesen lässt.
+- Einstellungen speichern: Antwortet das Schulverzeichnis nicht, wartet nur noch, wer speichert. Die Datenbank bleibt frei, Kinder arbeiten weiter.
+- Lesbarkeit: „Gespeichert“ im Editor, Abzeichen in der Akzentfarbe und im Dunkelmodus „Löschen“ und die Stempel haben genug Kontrast (WCAG AA).
+- Barrierefreiheit: Die Form eines neuen Buchs lässt sich mit der Tastatur wählen, Farben haben Namen für Bildschirmleser, alle Felder unter „Benutzer“ und „Konto“ eine verknüpfte Beschriftung.
+- Benutzerliste: Bei Admins, die unterrichten, fehlten die Klassen. Bei Kindern steht kein Hinweis zur Zwei-Faktor-Anmeldung mehr.
+- Datum und Port in den Einstellungen sehen aus wie die übrigen Felder; am Telefon ragt nichts mehr seitlich heraus.
+- Drucken: Bei hochkant angelegten Büchern fehlte auf A4 je nach Browser das untere Fünftel jeder Seite.
+- Klassen, Benutzer und Versionen der Kinder: Am Rechner standen die Spalten der Tabellen durcheinander.
+- Editor am Tablet: Beim Öffnen war die Buchseite links und rechts abgeschnitten.
+- Editor: Der Hinweis, dass die Lehrkraft das Buch zurückgegeben hat, verdeckte den Titel auf der Buchseite. Er steht jetzt als Streifen darüber.
+- Tastatur: Jedes Feld und jeder Knopf zeigt deutlich, wo man gerade ist.
+- `/favicon.ico` ergab einen Fehler 404, und auf dem Startbildschirm von iPad und iPhone fehlte das Symbol.
+
+### Sicherheit
+
+- **Aktuelle PHP-Pakete:** Für Laravel und weitere PHP-Pakete im Image vom 20.11.2026 sind inzwischen Schwachstellen bekannt. Diese Version enthält die aktuellen Fassungen (Laravel ab 13.49). Auch beim Selbstbauen kommen die Pakete jetzt mit jeder neuen Version frisch; bisher konnten sie bei einem Update aus dem Zwischenspeicher von Docker stammen.
+- **Keine persönlichen Angaben im Fehlerprotokoll:** Bei Datenbankfehlern standen die Werte der Abfrage im Protokoll und unter **Hilfe → Letzte Fehler**, zum Beispiel Namen und Passwort-Hashes. Beides ist behoben; auch ältere Einträge erscheinen dort ohne diese Werte. Wer Protokolle weitergibt, die vor dem Update entstanden sind, prüft sie vorher.
+- **Rechte aus Verzeichnisgruppen:** Ist eine Gruppe mit vollständigem DN eingetragen, zählt nur noch genau dieser DN, nicht mehr eine andere Gruppe mit passendem Namen.
+- **Container mit weniger Rechten:** Die Container behalten nur die Rechte, die der Start braucht (`cap_drop`, `no-new-privileges` in `docker-compose.yml`). Datenbank, Schlüssel und auch ältere Sicherungen sind auf dem Host nicht mehr für alle lesbar.
+- **Demo-Konten nach dem Demo-Modus:** Wer erst mit `DEMO_MODE: "true"` startet und dann auf Normalbetrieb umstellt, behielt Lehrkräfte und Kinder mit bekanntem Passwort. Beim Start im Normalbetrieb bekommen solche Konten jetzt ein neues Passwort, und die Demo-Lehrkräfte werden gesperrt; der Hinweis steht im Protokoll des Containers. Selbst geänderte Passwörter bleiben.
+- **Anmeldung mit Schulkonto gilt höchstens 10 Stunden.** Bisher lief eine offene Sitzung weiter, auch wenn das Konto im Verzeichnis längst gesperrt war. Absenden und Speichern gehen eine Stunde länger, damit nichts verloren geht. Eigene Konten der Anwendung sind nicht betroffen.
+- **Anmeldebremse:** Alle Schreibweisen eines Schulkontos zählen zusammen.
+- **Keine Auskunft über Namen:** Falsches Passwort, unbekannter Name und nicht freigegebene Klasse ergeben dieselbe Meldung nach gleicher Rechenzeit. Der Hinweis, die Lehrkraft zu fragen, steht jetzt bei jeder abgewiesenen Anmeldung.
+- **Zwei-Faktor-Anmeldung:** Ein eingerichteter zweiter Faktor lässt sich nicht mehr aus einer zweiten offenen Sitzung überschreiben.
+- **Passwortwechsel während der Anmeldung:** Wird das Passwort geändert, während jemand noch den Code eingibt, beginnt die Anmeldung von vorn.
+- **Passwort ändern** ist gebremst wie die übrigen Bestätigungen im Konto (5 Fehlversuche, dann 5 Minuten Pause).
+- Die Kopfzeile `X-Forwarded-Prefix` wird nicht mehr ausgewertet.
+- Bei einem Fehler im Einstellungsformular gelangt das Passwort des Servicekontos nicht mehr in die Sitzungsdatei auf dem Server.
+- **Logo als SVG:** Dateien mit Skripten, Verweisen oder eingebetteten Inhalten werden abgelehnt. Bisher waren sie nur beim Anzeigen entschärft.
+
+### Dokumentation
+
+- **Installation, Update, Rückweg und Umstieg neu beschrieben** (`installation/`, deutsch und englisch), für Docker, Synology und QNAP. Berichtigt: Ein Neubau holte entgegen der Anleitung nicht immer aktuelle PHP-Pakete.
+- Neuer Abschnitt **Testsystem** in `installation/betrieb.md`.
+- README: neuer Anfang mit Bild und einem Befehl zum Ausprobieren, dazu, wofür BilDaBooky nicht gedacht ist. Fremde Bestandteile stehen in `THIRD-PARTY-NOTICES.md`.
+- `SECURITY.md`: unterstützte Version, wöchentlicher Neubau, Prüfung des Images. **Rat: Protokolle aus der Zeit vor 26112001 einmal löschen**, sie können Teile von Verzeichnis-Passwörtern enthalten: `docker exec bildabooky sh -c 'rm -f storage/logs/laravel*.log'`.
+- `CONTRIBUTING.md`: Fehler, Ideen und Fragen jederzeit als Issue (neue Vorlage für Fragen), Code von eingeladenen Mitwirkenden, dazu die Prüfungen auf GitHub.
+- „Image“ statt „Abbild“ in Texten, Anleitungen und Kommentaren.
+- Berichtigt: Seiten verschiebt man mit ◀ ▶, geteilt wird unter dem Buch; der Sommerferienmodus löscht die Klassen ab Werk mit, die Sicherung davor heißt `…_before-summer-holiday.zip`.
+- Administratorhandbuch: vom Demo-Modus in den Betrieb, Lehrkraft löschen oder sperren.
 
 ## [26112001] — 2026-11-20
 

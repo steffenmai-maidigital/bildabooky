@@ -1,6 +1,6 @@
-{{-- Lehrkraft: abgegebene Version ans Kind zurückgeben (Knöpfe mit data-zurueckgeben öffnen den Dialog)
+{{-- Lehrkraft: abgegebene Version ans Kind zurückgeben (Knöpfe mit data-return öffnen den Dialog)
 
-     Teacher: give a handed-in version back to the pupil (buttons with data-zurueckgeben open the dialog) --}}
+     Teacher: give a handed-in version back to the pupil (buttons with data-return open the dialog) --}}
 <dialog id="return-dialog" class="return-dialog">
     <form method="post" action="">
         @csrf

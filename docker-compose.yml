@@ -25,19 +25,17 @@
 # proxy with a certificate (DSM: Login Portal → Reverse Proxy).
 services:
   app:
-    # Jeder Bau erzeugt bildabooky:latest; eine veröffentlichte Version bekommt zusätzlich die
-    # Versionsnummer (JJMMTTNN) als Tag an. ZURÜCK zu einer alten Version:
-    # unten bei beiden Diensten „build: .“ auskommentieren und bei „image:“
-    # die alte Nummer eintragen, z. B. bildabooky:26101101.
-    # Every build creates bildabooky:latest; a published version additionally gets the
-    # version number (YYMMDDNN) as a tag. BACK to an old version:
-    # comment out "build: ." for both services below and enter the old
-    # number at "image:", e.g. bildabooky:26101101.
-    # Fertiges Abbild statt selbst bauen (sobald das Repo öffentlich ist):
-    # Ready-made image instead of building it yourself (once the repo is public):
-    # image: ghcr.io/steffenmai-maidigital/bildabooky:latest
-    image: bildabooky:latest
-    build: .
+    # Fertiges Image von GitHub (Intel/AMD und ARM), jeden Montag mit aktuellen Patches neu gebaut.
+    # Update:  docker compose pull && docker compose up -d
+    # „latest“ ist die neueste Version. ZURÜCK zu einer alten Version: bei beiden Diensten statt
+    # „latest“ die Versionsnummer (JJMMTTNN) eintragen, z. B. :26112001.
+    # Selbst bauen statt laden: docker-compose.build.yml
+    # Ready-made image from GitHub (Intel/AMD and ARM), rebuilt every Monday with current patches.
+    # Update:  docker compose pull && docker compose up -d
+    # "latest" is the newest version. BACK to an old version: enter the version number
+    # (YYMMDDNN) instead of "latest" for both services, e.g. :26112001.
+    # Build it yourself instead: docker-compose.build.yml
+    image: ghcr.io/steffenmai-maidigital/bildabooky:latest
     container_name: bildabooky
     ports:
       - "7290:80"
@@ -58,6 +56,9 @@ services:
       # Reverse proxies whose details (real IP, HTTPS) are trusted.
       # Default: internal networks only (Docker, school network). "*" = trust all.
       TRUSTED_PROXIES: "127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1,fc00::/7"
+      # Zeitzone für Uhrzeiten und nächtliche Aufgaben
+      # Time zone for times and nightly tasks
+      APP_TIMEZONE: "Europe/Berlin"
       APP_DEBUG: "false"
       # Testsystem: "true" zeigt oben das Banner TESTSYSTEM (zweite Instanz zum Ausprobieren)
       # Test system: "true" shows the TESTSYSTEM banner at the top (second instance for trying things out)
@@ -105,13 +106,25 @@ services:
       - app-data:/data
       - app-storage:/var/www/html/storage
       - ./backups:/backups
+    # Zustand für „docker ps“ und die DSM-Oberfläche: antwortet die Anwendung?
+    # Health for "docker ps" and the DSM interface: does the application respond?
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/up"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 3m
+    # Nur die Rechte, die der Start braucht; kein Prozess kann sich weitere verschaffen
+    # Only the rights the start needs; no process can gain further ones
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, NET_BIND_SERVICE, KILL]
     restart: unless-stopped
 
   # Nächtliche Sicherung (Datenbank + Medien als ZIP nach ./backups)
   # Nightly backup (database + media as ZIP to ./backups)
   scheduler:
-    image: bildabooky:latest
-    build: .
+    image: ghcr.io/steffenmai-maidigital/bildabooky:latest
     container_name: bildabooky-scheduler
     command: ["php", "artisan", "schedule:work"]
     environment:
@@ -123,6 +136,15 @@ services:
       - ./backups:/backups
     depends_on:
       - app
+    # Nur die Rechte, die der Start braucht; kein Prozess kann sich weitere verschaffen
+    # Only the rights the start needs; no process can gain further ones
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, NET_BIND_SERVICE, KILL]
+    # Das Image gibt das Stoppsignal von Apache vor; der Zeitplan versteht nur SIGTERM
+    # The image specifies Apache's stop signal; the schedule only understands SIGTERM
+    init: true
+    stop_signal: SIGTERM
     restart: unless-stopped
 
 volumes:

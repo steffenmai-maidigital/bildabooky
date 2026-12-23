@@ -26,20 +26,20 @@
 
     <div class="panel">
         <div class="table-scroll">
-        <table class="list classes-table">
+        <table class="list classes-table cards">
             <thead><tr><th>{{ __('Klasse') }}</th><th>{{ __('Lehrkräfte') }}</th><th>{{ __('Fächer') }}</th><th>{{ __('Schüler') }}</th><th>{{ __('Bücher') }}</th><th>{{ __('Anmeldung') }}</th><th></th></tr></thead>
             <tbody>
             @forelse($classes as $c)
                 <tr>
-                    <td class="class-name">@if($actor->isAdmin())<a href="{{ route('classes.edit', $c) }}">{{ $c->name }}</a>@else{{ $c->name }}@endif</td>
-                    <td class="teachers-cell">@forelse($c->leaders as $l)<span class="person">{{ $l->name }}@if($l->pivot->is_class_teacher) <span class="badge class-teacher" title="{{ __('Klassenlehrkraft') }}">★ {{ __('Klassenlehrkraft') }}</span>@endif</span>@empty — @endforelse</td>
-                    <td><div class="subjects-cell">@forelse($c->subjects as $s)<span class="badge subject" title="{{ $s->name }}">{{ $s->symbol }} {{ $s->name }}</span>@empty — @endforelse</div></td>
-                    <td class="count-cell">{{ $c->pupils_count }}</td>
-                    <td class="count-cell">{{ $c->books_count }}</td>
-                    <td>@php($sz = $sessions[$c->id] ?? null)
+                    <td class="class-name card-title">@if($actor->isAdmin())<a href="{{ route('classes.edit', $c) }}">{{ $c->name }}</a>@else{{ $c->name }}@endif</td>
+                    <td class="teachers-cell" data-label="{{ __('Lehrkräfte') }}">@forelse($c->leaders as $l)<span class="person">{{ $l->name }}@if($l->pivot->is_class_teacher) <span class="badge class-teacher" title="{{ __('Klassenlehrkraft') }}">★ {{ __('Klassenlehrkraft') }}</span>@endif</span>@empty — @endforelse</td>
+                    <td data-label="{{ __('Fächer') }}"><div class="subjects-cell">@forelse($c->subjects as $s)<span class="badge subject" title="{{ $s->name }}">{{ $s->symbol }} {{ $s->name }}</span>@empty — @endforelse</div></td>
+                    <td class="count-cell" data-label="{{ __('Schüler') }}">{{ $c->pupils_count }}</td>
+                    <td class="count-cell" data-label="{{ __('Bücher') }}">{{ $c->books_count }}</td>
+                    <td data-label="{{ __('Anmeldung') }}">@php($sz = $sessions[$c->id] ?? null)
                         @if($sz)<span class="session-pill on" title="{{ $sz->reason }}">🔓 {{ __('bis :ende', ['ende' => $sz->ends_at->isToday() ? $sz->ends_at->format('H:i') : $sz->ends_at->format('d.m. H:i')]) }}</span>
                         @else<span class="session-pill off">🔒 {{ __('gesperrt') }}</span>@endif</td>
-                    <td><div class="actions-cell">
+                    <td class="actions"><div class="actions-cell">
                         @if($actor->isAdmin() || in_array($c->id, $actor->teachingClassIds(), true))<a class="btn small {{ ($sessions[$c->id] ?? null) ? '' : 'primary' }}" href="{{ route('classes.sessions', $c) }}">🔓 {{ __('Anmeldung') }}</a>@endif
                         @if(in_array($c->id, $actor->teachingClassIds(), true))<a class="btn small" href="{{ route('home') }}#section-k{{ $c->id }}-pupils">📚 {{ __('Bücher') }}</a>@endif
                         @if($actor->isAdmin())<a class="btn small" href="{{ route('classes.edit', $c) }}">✏️ {{ __('Bearbeiten') }}</a>
@@ -86,7 +86,7 @@
             </form>
             @if($subjects->isNotEmpty())
                 <div class="table-scroll" style="margin-top:1rem">
-                <table class="list">
+                <table class="list cards subjects-table">
                     <thead><tr><th>{{ __('Reihenfolge') }}</th><th>{{ __('Fach') }}</th><th>{{ __('Klassen') }}</th><th></th></tr></thead>
                     <tbody>
                     @foreach($subjects as $s)
@@ -96,14 +96,14 @@
                                 <form method="post" action="{{ route('subjects.move', $s) }}" class="inline-form">@csrf<input type="hidden" name="direction" value="1"><button class="small" title="{{ __('Nach unten') }}" @disabled($loop->last)>▼</button></form>
                             </td>
                             <td>
-                                <form method="post" action="{{ route('subjects.update', $s) }}" class="row" style="flex-wrap:nowrap">
+                                <form method="post" action="{{ route('subjects.update', $s) }}" class="row subject-form">
                                     @csrf @method('patch')
                                     @include('manage.subject-symbol', ['name' => 'symbol', 'id' => 'subject-symbol-' . $s->id, 'value' => $s->symbol])
-                                    <input type="text" name="name" value="{{ $s->name }}" required maxlength="60" style="max-width:12rem" aria-label="{{ __('Fach') }}">
+                                    <input type="text" name="name" value="{{ $s->name }}" required maxlength="60" class="subject-name" aria-label="{{ __('Fach') }}">
                                     <button class="small auto">💾 {{ __('Speichern') }}</button>
                                 </form>
                             </td>
-                            <td>{{ $s->classes_count }}</td>
+                            <td data-label="{{ __('Klassen') }}">{{ $s->classes_count }}</td>
                             <td>
                                 <form method="post" action="{{ route('subjects.destroy', $s) }}" class="inline-form" onsubmit="return confirm(@js(__('Fach :name löschen? Die Bücher bleiben erhalten und stehen danach unter „Ohne Fach“.', ['name' => $s->name])))">
                                     @csrf @method('delete')<button class="small danger">🗑️ {{ __('Löschen') }}</button></form>
@@ -125,7 +125,7 @@
                  Download only via a form with password or app code (BackupController), without the app key --}}
             <p class="hint">🔑 {{ __('Der App-Schlüssel steckt nicht in dieser Datei. Er liegt auf dem Server in /data/.app_key und gehört getrennt aufbewahrt, etwa im Passwortmanager. Die Sicherungen auf dem Server (Ordner „backups“) enthalten ihn. Ohne den Schlüssel lassen sich nach einer Wiederherstellung die Zwei-Faktor-Anmeldung und die Anmeldekarten nicht mehr lesen.') }}</p>
             @if(\App\Support\AccountConfirmation::possibleFor($actor))
-                <form method="post" action="{{ route('backup') }}" style="max-width:420px">
+                <form method="post" action="{{ route('backup') }}" style="max-width:420px" data-again>
                     @csrf
                     <label for="backup-password">{{ $actor->isLocal() ? __('Zur Bestätigung dein Passwort') : __('Zur Bestätigung ein aktueller Code aus der App') }}</label>
                     <div class="row"><input type="password" id="backup-password" name="password" required autocomplete="current-password">

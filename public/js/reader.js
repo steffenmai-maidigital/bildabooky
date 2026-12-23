@@ -18,7 +18,7 @@
     // direction only when turning pages; only then Cara replies (not on loading or resizing)
     function show(direction) {
         BDB.stopAudio();
-        const spaceW = stage.clientWidth - 16;
+        const spaceW = stage.clientWidth - 28;   // Platz für die Blattkante / room for the page edge
         const spaceH = stage.clientHeight - 16;
         const width = Math.max(120, Math.min(spaceW, spaceH * BDB.WIDTH / h));
         const frame = document.createElement('div');

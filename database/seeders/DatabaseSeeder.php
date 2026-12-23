@@ -8,6 +8,7 @@ use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
@@ -44,8 +45,49 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        if (config('bildabooky.demo') && ! SchoolClass::exists()) {
-            $this->demo();
+        if (config('bildabooky.demo')) {
+            if (! SchoolClass::exists()) {
+                $this->demo();
+            }
+        } else {
+            $this->secureDemoAccounts();
+        }
+    }
+
+    /** Demo-Konten mit ihrem bekannten Passwort (steht im README) / Demo accounts with their well-known password (it is in the README) */
+    private const DEMO_ACCOUNTS = ['sommer' => 'sommer123', 'winter' => 'winter123', 'mia' => 'mia', 'ben' => 'ben'];
+
+    /**
+     * Wer erst im Demo-Modus startet und dann auf Normalbetrieb umstellt, hätte sonst Konten
+     * mit bekanntem Passwort. Jedes Demo-Konto, dessen Passwort noch das der Demo ist, bekommt
+     * ein neues (ohne Anmeldekarte); Lehrkräfte werden zusätzlich gesperrt. Selbst geänderte
+     * Passwörter bleiben unangetastet. Der Hinweis steht im Container-Protokoll.
+     *
+     * Whoever starts in demo mode first and then switches to normal operation would otherwise
+     * keep accounts with a well-known password. Every demo account whose password is still that
+     * of the demo gets a new one (without a login card); teachers are locked as well. Passwords
+     * changed by the person stay untouched. The note is in the container log.
+     */
+    private function secureDemoAccounts(): void
+    {
+        foreach (User::whereIn('username', array_keys(self::DEMO_ACCOUNTS))->get() as $user) {
+            if (! $user->isLocal() || ! Hash::check(self::DEMO_ACCOUNTS[$user->username], (string) $user->password)) {
+                continue;
+            }
+            $user->password = $user->isPupil() ? User::easyPassword() : User::strongPassword();
+            $user->must_change_password = ! $user->isPupil();
+            $user->active = $user->isPupil();
+            $user->setCardPassword(null);
+            $user->save();
+
+            $this->command?->warn('==============================================================');
+            $this->command?->warn("  Demo-Konto „{$user->username}“ hatte noch das Passwort der Demo. Es gilt nicht mehr"
+                . ($user->active ? '.' : ', und das Konto ist gesperrt.'));
+            $this->command?->warn('  Weiterbenutzen: Benutzer → Person'
+                . ($user->active ? '' : ' → „Konto aktiv“ und') . ' → „Passwort zurücksetzen“. Sonst dort löschen.');
+            $this->command?->warn("  Demo account “{$user->username}” still had the demo password – replaced"
+                . ($user->active ? '.' : ', account locked.'));
+            $this->command?->warn('==============================================================');
         }
     }
 

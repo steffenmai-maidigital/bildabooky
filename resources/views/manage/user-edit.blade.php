@@ -37,6 +37,7 @@
                 <div><b>{{ __('Anmeldekarte') }}</b><p class="hint">{{ __('Ist hinterlegt und kann jederzeit gedruckt werden.') }}</p>
                     <a class="btn" href="{{ route('users.cards', ['user' => $user->id]) }}">🖨 {{ __('Karte drucken') }}</a></div>
             @endif
+            @unless($user->isPupil())
             <div>
                 <b>{{ __('Zwei-Faktor') }}</b>
                 @if($user->is($actor))
@@ -49,6 +50,7 @@
                     <p class="hint">{{ __('Nicht eingerichtet. Jede Person richtet das selbst unter „Konto“ ein.') }}</p>
                 @endif
             </div>
+            @endunless
         </div>
     </div>
 
@@ -56,6 +58,19 @@
     <div class="panel">
         <h2 style="margin-top:0">🗑️ {{ __('Löschen') }}</h2>
         <p>{{ __('Löscht :name und alle :n Bücher samt Fotos und Tonaufnahmen. Tipp: Bücher vorher über „Als Datei mitnehmen“ sichern.', ['name' => $user->name, 'n' => $user->books()->count()]) }}</p>
+        @php($kinds = $user->books()->selectRaw('kind, count(*) as n')->groupBy('kind')->pluck('n', 'kind'))
+        @php($classWork = array_filter([
+            ($n = $kinds[\App\Models\Book::KIND_CLASS] ?? 0) ? trans_choice(':n Klassenbuch|:n Klassenbücher', $n, ['n' => $n]) : null,
+            ($n = $kinds[\App\Models\Book::KIND_TEMPLATE] ?? 0) ? trans_choice(':n Vorlage|:n Vorlagen', $n, ['n' => $n]) : null,
+        ]))
+        @if($classWork)
+            {{-- Klassenbücher und Vorlagen gehören dem, der sie angelegt hat, und gehen mit (User::deleteWithBooks)
+
+                 Class books and templates belong to whoever created them and are deleted too (User::deleteWithBooks) --}}
+            <p class="flash err">{{ __('Dazu gehören auch :liste.', ['liste' => implode(' ' . __('und') . ' ', $classWork)]) }}
+                @if($kinds[\App\Models\Book::KIND_CLASS] ?? 0){{ __('In einem Klassenbuch stecken die Seiten der Kinder.') }}@endif
+                {{ __('Soll sich die Person nur nicht mehr anmelden, nimm oben den Haken „Konto aktiv“ weg. Dann bleibt alles erhalten.') }}</p>
+        @endif
         <form method="post" action="{{ route('users.destroy', $user) }}" onsubmit="return confirm(@js(__(':name und alle Bücher endgültig löschen?', ['name' => $user->name])))">
             @csrf @method('delete')<button class="danger">🗑️ {{ __('Endgültig löschen') }}</button></form>
     </div>

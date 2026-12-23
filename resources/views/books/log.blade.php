@@ -13,7 +13,7 @@
             @if($book->schoolClass) · {{ __('Klasse :name', ['name' => $book->schoolClass->name]) }} @endif
         </div>
         <div class="actions" style="margin-top:.6rem">
-            <a class="btn small blue" href="{{ route('books.read', $book) }}">📖 {{ __('Lesen') }}</a>
+            <a class="btn small" href="{{ route('books.read', $book) }}">📖 {{ __('Lesen') }}</a>
             @if($book->editableBy(auth()->user()))<a class="btn small primary" href="{{ route('books.edit', $book) }}">✏️ {{ __('Bearbeiten') }}</a>@endif
         </div>
         <p class="hint">{{ __('Nur Lehrkräfte und Admins sehen dieses Protokoll. Änderungen derselben Person an derselben Seite innerhalb von 10 Minuten sind zu einem Eintrag zusammengefasst.') }}</p>

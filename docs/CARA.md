@@ -38,6 +38,7 @@ Verhalten ändert oder die Zeichnung anfasst, hält sich an diese Beschreibung.
 | Nach dem Speichern | „Gespeichert.“ · nach Löschen, Passwort usw. nur „Erledigt.“ |
 | Im Buch | „Schon :n Seiten.“ · „Abgegeben. Deine Lehrkraft sieht es jetzt.“ |
 | Fehler | „Das hat nicht geklappt. Oben steht, was fehlt.“ |
+| Konto gesperrt | „Dein Konto ist gesperrt. Der Admin eurer Schule kann es wieder freigeben.“ |
 | Ernst | „Dein Passwort kennst nur du. Gib es niemandem weiter.“ |
 | Anmeldeseite | „Der Quellcode ist offen. Jeder kann nachlesen, was mit den Daten passiert.“ |
 
@@ -53,7 +54,10 @@ Verhalten ändert oder die Zeichnung anfasst, hält sich an diese Beschreibung.
 - **Als Antwort auf eine Handlung** spricht sie von sich aus:
   - nach einer gespeicherten Aktion (Erfolgsmeldung): „Gespeichert.“, „Hat
     geklappt.“ oder nach Ernstem schlicht „Erledigt.“,
-  - wenn ein Formular mit Fehlern zurückkommt: ein Satz dazu,
+  - wenn ein Formular mit Fehlern zurückkommt: ein Satz dazu. Bei gesperrtem
+    Konto oder nach zu vielen Versuchen sagt sie, wer weiterhilft; bei einer
+    abgewiesenen Anmeldung schweigt sie, weil der Hinweis zur Klasse schon im
+    Formular steht,
   - im Editor nach Aktionen (Text gewählt, Foto, neue Seite, gemalt, Ton
     aufgenommen, gelöscht, rückgängig, abgegeben, 5/10/20 Seiten) und in der
     Leseansicht nach dem Blättern (Seite mit Ton, letzte Seite). Jeder dieser
@@ -118,10 +122,12 @@ after a time**. A tap wakes her: the first tap on a page says what fits the
 page or the greeting, every further tap the next tip; after the bubble is
 closed and a short rest she curls up again. She only speaks on her own in
 direct reply to an action: after a saved action (“Saved.”, “That worked.”,
-after serious actions just “Done.”), when a form comes back with errors, and
+after serious actions just “Done.”), when a form comes back with errors (for
+a locked account she says who can help; after a refused sign-in she stays
+quiet because the form already explains it), and
 inside a book after actions (editor) or after turning pages (reader), each
 hint once per session and book, at least 25 s apart (8 s while reading).
-“Put to sleep” is remembered by the browser; then she reacts to nothing until
+“Schlafen legen” (let her sleep) is remembered by the browser; then she reacts to nothing until
 tapped. On the sign-in page she tells facts about free software after a tap.
 She can be dragged (position remembered per view), focused and woken with
 Enter/Space, moved with the arrow keys and closed with Escape; the figure is

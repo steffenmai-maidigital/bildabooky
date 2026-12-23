@@ -195,8 +195,9 @@ class ClassController extends Controller
         $name = $schoolClass->name;
         try {
             $z = \App\Support\ClassDeletion::run($schoolClass);
-        } catch (\Throwable $e) {
-            return back()->withErrors(['confirmation' => __('Die Sicherung vor dem Löschen ist fehlgeschlagen — es wurde nichts gelöscht.')]);
+        } catch (\App\Support\BackupFailed) {
+            // Grund steht im Protokoll (ClassDeletion) / the reason is in the log (ClassDeletion)
+            return back()->withErrors(['confirmation' => __('Die Sicherung vor dem Löschen ist fehlgeschlagen – es wurde nichts gelöscht.')]);
         }
         return redirect()->route('classes.index')->with('ok', __('Klasse :name gelöscht: :kinder Kinder und :buecher Bücher. Sicherung: :datei', [
             'name' => $name, 'kinder' => $z['pupils'], 'buecher' => $z['books'], 'datei' => $z['backup']]));

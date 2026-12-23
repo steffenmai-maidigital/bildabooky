@@ -1,0 +1,19 @@
+/* Mitgelieferte Schriften (SIL Open Font License, public/fonts/OFL.txt): auf iPad,
+   Windows, Android und Chromebook dieselben, geladen nur vom eigenen Server.
+   „BDB UI“ und „BDB Heading“ sind die Oberfläche, die übrigen wählen die Kinder im
+   Buch. Die Datei zum Mitnehmen bettet die benutzten Buchschriften ein (App\Support\BookFonts).
+
+   Bundled fonts (SIL Open Font License, public/fonts/OFL.txt): the same on iPad,
+   Windows, Android and Chromebook, loaded only from our own server. "BDB UI" and
+   "BDB Heading" are the interface, the others are chosen by the pupils in a book.
+   The take-away file embeds the book fonts in use (App\Support\BookFonts). */
+@font-face { font-family: "BDB UI"; src: url(../fonts/ui.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "BDB Heading"; src: url(../fonts/ui-heading.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "BDB Rounded"; src: url(../fonts/book-rounded.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "BDB Rounded"; src: url(../fonts/book-rounded-bold.woff2) format("woff2"); font-weight: 600 900; font-display: swap; }
+@font-face { font-family: "BDB Sans"; src: url(../fonts/book-sans.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "BDB Serif"; src: url(../fonts/book-serif.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "BDB Serif"; src: url(../fonts/book-serif-bold.woff2) format("woff2"); font-weight: 600 900; font-display: swap; }
+@font-face { font-family: "BDB Hand"; src: url(../fonts/book-hand.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "BDB Hand"; src: url(../fonts/book-hand-bold.woff2) format("woff2"); font-weight: 600 900; font-display: swap; }
+@font-face { font-family: "BDB Heavy"; src: url(../fonts/book-heavy.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }

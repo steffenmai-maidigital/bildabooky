@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureTeacher;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -21,7 +22,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // — otherwise anyone could fake an IP.
         // TRUSTED_PROXIES can adjust this ("*" = trust everyone).
         $proxies = env('TRUSTED_PROXIES', '127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1,fc00::/7');
-        $middleware->trustProxies(at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+        // X-Forwarded-Prefix gehört nicht dazu: Links dürfen keinen fremden Pfad bekommen
+        // X-Forwarded-Prefix is not among them: links must not get a foreign path
+        $middleware->trustProxies(
+            at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)),
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO
+                | Request::HEADER_X_FORWARDED_AWS_ELB,
+        );
 
         // Sicherheits-Header und sichere Cookies für jede Antwort
         // Security headers and secure cookies for every response
@@ -58,6 +68,12 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Passwort des Servicekontos nie in die Sitzung schreiben, auch nicht bei einem Formularfehler
+        // (die üblichen Passwortfelder nimmt Laravel schon aus)
+        // Never write the service account's password into the session, not even on a form error
+        // (Laravel already leaves out the usual password fields)
+        $exceptions->dontFlash(['ldap_bind_password']);
+
         // Fehlernummer in jeden Protokolleintrag; dieselbe zeigt die Fehlerseite (Standard 03)
         // Error reference in every log entry; the error page shows the same one (Standard 03)
         $exceptions->context(fn () => ['reference' => \App\Support\ErrorPage::reference()]);

@@ -165,7 +165,15 @@ class SummerHoliday
         // 6. nächster Termin: jährlich wiederholen oder Modus ausschalten
         // 6. next date: repeat yearly or switch the mode off
         if ($o['yearly']) {
-            Setting::put('summer_date', Carbon::parse($for)->addYear()->toDateString());
+            // immer in der Zukunft: War BilDaBooky länger aus, liegt „ein Jahr später“ sonst schon
+            // zurück, und die neuen Schülerkonten würden gleich wieder gelöscht
+            // always in the future: if BilDaBooky was off for longer, "one year later" would already
+            // have passed, and the new pupil accounts would be deleted again at once
+            $next = Carbon::parse($for);
+            do {
+                $next->addYear();
+            } while ($next->lte(today()));
+            Setting::put('summer_date', $next->toDateString());
         } else {
             Setting::put('summer_enabled', '0');
         }

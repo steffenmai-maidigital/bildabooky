@@ -12,22 +12,20 @@
 - Synology NAS with **DSM 7.2** or newer
 - the **Container Manager** package from the Package Center
 - at least 2 GB of RAM in the NAS (4 GB or more runs comfortably)
-- Intel/AMD models (e.g. the Plus series) and ARM models are supported; on
-  ARM the first build takes considerably longer
-- internet access for the NAS **while building** (Laravel is downloaded);
-  BilDaBooky does not need the internet while running
+- Intel/AMD models (e.g. the Plus series) and ARM models are supported
+- access from the NAS to `ghcr.io` for the image (just over 200 MB) and its
+  updates; BilDaBooky does not need the internet at runtime
 
-## 1. Copy the files to the NAS
+## 1. Create the folder and the Compose file
 
-1. On GitHub choose **Code → Download ZIP** (or use the ZIP you were given).
-2. In **File Station**, create a folder `bildabooky` inside the shared folder
-   `docker`.
-3. Upload the ZIP there, right-click → **Extract → Extract here**. Afterwards
-   `Dockerfile`, `docker-compose.yml`, `app/` etc. must be **directly** in
-   `docker/bildabooky/` (not in a subfolder such as `bildabooky-main/`; if
-   so, move the contents up one level).
-4. Create an empty folder **`backups`** inside `docker/bildabooky`. The
-   nightly backups end up there.
+1. In **File Station**, create a folder `bildabooky` inside the shared folder
+   `docker`, and an empty folder **`backups`** inside it. The Synology does not
+   create `backups` by itself; without it the project will not start.
+2. Open [docker-compose.yml on GitHub](https://github.com/steffenmai-maidigital/bildabooky/blob/main/docker-compose.yml)
+   and download it with **Download raw file**.
+3. Upload the file to `docker/bildabooky` in File Station.
+
+You need no other files; the program is in the ready-made image.
 
 ## 2. Adjust the settings
 
@@ -51,8 +49,8 @@ later.
 4. **Source:** “Use existing docker-compose.yml” (it is detected).
 5. Skip the **Web portal** step (we set this up in step 5 as a reverse proxy
    with HTTPS).
-6. **Done**. The first start builds the image and takes 5–20 minutes
-   depending on the NAS. Progress: project `bildabooky` → **Log**.
+6. **Done**. The first start downloads the image and takes a few
+   minutes. Progress: project `bildabooky` → **Log**.
 
 It is ready once both containers **`bildabooky`** and
 **`bildabooky-scheduler`** are running (green). Then open
@@ -74,7 +72,9 @@ It is ready once both containers **`bildabooky`** and
 
 To try it out first, set `DEMO_MODE: "true"`: you then get a teacher
 (`sommer` / `sommer123`), a second teacher (`winter` / `winter123`), two children (`mia` / `mia`, `ben` / `ben`) and
-sample books.
+sample books. For real use, start again with an empty database (`FRESH_DB: "1"`
+for one start) or set `DEMO_MODE` to `"false"`: the demo passwords then no longer
+work and the demo teachers are locked.
 
 ## 5. HTTPS via the DSM reverse proxy (for camera and microphone)
 
@@ -95,7 +95,7 @@ you need:
    Let's Encrypt certificate to the new entry `books.my-school.org`.
 4. Now open BilDaBooky via `https://books.my-school.org`. If that works,
    enter the address **there** under **Settings → Domain** (or set `APP_URL`
-   in `docker-compose.yml` to it and rebuild the project). Only enter it
+   in `docker-compose.yml` to it and recreate the project). Only enter it
    once the address works — otherwise you lock yourself out; see the
    [README under “Entering the domain”](../../README.en.md#entering-the-domain).
 
@@ -111,7 +111,7 @@ In detail – including Nginx Proxy Manager and nginx: [reverse-proxy.md](revers
   from outside. Do **not** forward port **7290** on the router.
 - In the DSM firewall, open port 7290 for the local network at most.
 
-## Data, updates, backups
+## Data and backups
 
 - The database, photos, recordings and the key `.app_key` live in the Docker
   volume **`bildabooky_app-data`**; sessions and logs in
@@ -120,12 +120,34 @@ In detail – including Nginx Proxy Manager and nginx: [reverse-proxy.md](revers
   copied to an external drive with **Hyper Backup**. They contain
   `.app_key`; the backup downloaded in the browser does not (keep the key
   separately, see [operations.md](operations.md)).
-- **Update:** **stop** the project → unpack the new files over the old ones
-  in `docker/bildabooky` (**back up your customised `docker-compose.yml`
-  first and copy it back afterwards!**) → project → **Action → Clean**, then
-  **Build**. BilDaBooky applies database changes automatically on start.
 
-More details: [operations.md](operations.md).
+## Update
+
+DSM usually does not announce new images from `ghcr.io` by itself. There are two ways to
+update; both keep the data in the volumes and the `backups` folder.
+
+**Via SSH, two commands:**
+
+```bash
+cd /volume1/docker/bildabooky
+sudo docker compose pull
+sudo docker compose up -d
+```
+
+**In Container Manager:**
+
+1. **Project** → `bildabooky` → **Action → Stop**, then **Action → Clean**. This only
+   deletes the two containers.
+2. **Image** → select `ghcr.io/steffenmai-maidigital/bildabooky` → **Delete**.
+3. **Project** → `bildabooky` → **Action → Build**. Container Manager downloads the new
+   image and starts both containers.
+
+On start BilDaBooky checks the version, backs up the database and applies changes
+automatically. Details: [operations.md](operations.md#updates).
+
+**Built it yourself so far?** Up to version 26112001 the NAS built the image
+itself. How to switch:
+[operations.md](operations.md#switching-from-a-self-built-installation).
 
 ## Alternative: via SSH
 
@@ -134,32 +156,31 @@ Enable SSH (Control Panel → Terminal & SNMP), then:
 ```bash
 ssh admin@<NAS-IP>
 cd /volume1/docker/bildabooky
-sudo docker compose up -d --build
+sudo docker compose up -d
 sudo docker compose logs -f app
 ```
 
 DSM 7.1 with the old “Docker” package has no projects. There SSH is the
-easiest way (`sudo docker-compose up -d --build`, with a hyphen).
+easiest way (`sudo docker-compose up -d`, with a hyphen).
 
 ---
 
 ## QNAP Container Station
 
-1. In **File Station**, unpack the ZIP to e.g. `/Container/bildabooky`
-   (again with the files **directly** in the folder) and create a folder
+1. In **File Station** create e.g. the folder `/Container/bildabooky` and a folder
    `backups` inside it.
-2. Adjust `docker-compose.yml` as described above.
-3. Open **Container Station** → **Applications** → **Create** → application
-   name `bildabooky` → paste the contents of `docker-compose.yml`.
-   - Because BilDaBooky is built on the first start, Container Station needs
-     the folder as build context. If that doesn't work in the interface, SSH
-     is the reliable way:
+2. Download `docker-compose.yml` as in step 1 and adjust it as in step 2. Enter the
+   backup folder with its full path for both services:
+   `/share/Container/bildabooky/backups:/backups` instead of `./backups:/backups`.
+3. Open **Container Station** → **Applications** → **Create** → application name
+   `bildabooky` → paste the content of `docker-compose.yml`. If that does not work in the
+   interface, SSH is the reliable way:
 
-     ```bash
-     ssh admin@<NAS-IP>
-     cd /share/Container/bildabooky
-     docker compose up -d --build
-     ```
+   ```bash
+   ssh admin@<NAS-IP>
+   cd /share/Container/bildabooky
+   docker compose up -d
+   ```
 4. Then open `http://<NAS-IP>:7290` and continue with step 4 above.
 5. **HTTPS:** in QTS/QuTS hero, under **Control Panel → Network & File
    Services → Reverse Proxy** (or **myQNAPcloud → Reverse Proxy**), create a
@@ -170,8 +191,9 @@ easiest way (`sudo docker-compose up -d --build`, with a hyphen).
 
 | Problem | Solution |
 |---|---|
-| Project doesn't start, build fails | Check the log. Usually the internet was briefly unavailable while downloading packages: simply **Build** again. |
-| “Server Error” in the browser | Set `APP_DEBUG: "true"`, rebuild the project, read the error, then set it back to `"false"`. As an admin, **Help → Latest errors** also shows the cause. |
+| Project cannot be created: “bind source path does not exist” | The `backups` folder is missing in the project folder (step 1). |
+| Project doesn't start, the image cannot be downloaded | Check the log. Usually the internet was briefly unavailable, or a firewall blocks `ghcr.io`: then **Build** again. |
+| “Server Error” in the browser | Set `APP_DEBUG: "true"`, recreate the project, read the error, then set it back to `"false"`. As an admin, **Help → Latest errors** also shows the cause. |
 | Camera/microphone don't work | The page isn't opened via HTTPS → step 5. |
 | “Too many redirects” behind several proxies | Two places force HTTPS and redirect back and forth. Force HTTPS in one place only, e.g. switch off “Force SSL” in Nginx Proxy Manager. |
 | Page without styling behind a proxy that reports “http” internally | Set `APP_URL: "https://your-address.org"` (with https) in `docker-compose.yml` or enter it under Settings → Domain — BilDaBooky then only builds https links. |

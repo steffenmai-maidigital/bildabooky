@@ -11,6 +11,7 @@ use App\Support\SessionRequirement;
 use App\Support\Directory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -37,6 +38,9 @@ class AuthController extends Controller
      */
     private array $groups = [];
 
+    /** Zähler der Sperre je Name in dieser Anfrage / Counter of the lock per name in this request */
+    private string $nameKey = '';
+
     public function showLogin()
     {
         return view('auth.login', ['directory' => Directory::enabled()]);
@@ -55,33 +59,52 @@ class AuthController extends Controller
         //  - je Name allein: 10 Fehlversuche, dann gesperrt (Kinder 5, sonst 30 Minuten;
         //    aufheben unter „Benutzer“ → Person → „Sperre aufheben“).
         //    Diese Sperre hängt NICHT an der IP-Adresse und lässt sich daher
-        //    nicht mit gefälschten Absenderangaben umgehen.
+        //    nicht mit gefälschten Absenderangaben umgehen. Alle Schreibweisen eines
+        //    Kontos zählen zusammen (Directory::signInKey).
         // Children's passwords are deliberately simple — hence a two-fold throttle:
         //  - per name and device: 6 attempts, then a 1-minute pause
         //  - per name alone: 10 failed attempts, then locked (children 5, others 30 minutes;
         //    lift under "Users" → person → "Lift lock").
         //    This lock does NOT depend on the IP address and therefore
-        //    cannot be bypassed with forged sender details.
-        $keyDevice = 'sign-in:' . $data['username'] . '|' . $request->ip();
-        $keyName = self::lockKey($data['username']);
+        //    cannot be bypassed with forged sender details. All spellings of an
+        //    account count together (Directory::signInKey).
         $user = User::where('username', $data['username'])->first();
         $pupil = $user && $user->isLocal() && $user->isPupil();
+        $short = Directory::signInKey($data['username']);
 
-        // Kind, dessen Klasse gerade keine Sitzung hat: sofort dieselbe Meldung, ohne das
-        // Passwort zu prüfen und ohne Fehlversuch. Sonst verriete die Meldung, ob das
-        // Passwort stimmte, und Mitschüler könnten sich außerhalb des Unterrichts aussperren.
-        // Child whose class has no session right now: the same message at once, without
-        // checking the password and without a failed attempt. Otherwise the message would
-        // reveal whether the password was right, and classmates could lock each other out.
-        if ($pupil && SessionRequirement::appliesTo($user) && ! SessionRequirement::runningFor($user)) {
-            return $this->withoutSession();
-        }
+        // Kind, dessen Klasse gerade keine Sitzung hat: Das Passwort wird nicht geprüft, sonst
+        // verriete die Antwort, ob es stimmte. Gezählt wird getrennt (nur solange geschlossen):
+        // Mitschüler können sich so außerhalb des Unterrichts nicht aussperren, und die Antwort
+        // ist dieselbe wie bei einem unbekannten Namen – sie verrät nicht, wen es gibt.
+        // Child whose class has no session right now: the password is not checked, otherwise the
+        // answer would reveal whether it was right. Counted separately (only while closed): that
+        // way classmates cannot lock each other out outside lessons, and the answer is the same
+        // as for an unknown name – it does not reveal who exists.
+        $closed = $pupil && SessionRequirement::appliesTo($user) && ! SessionRequirement::runningFor($user);
+
+        // „mia@x“ ist nicht das eigene Konto „mia“ (eigene Namen haben kein @ und kein \): getrennt
+        // zählen, sonst ließe sich Mia damit aussperren
+        // "mia@x" is not the own account "mia" (own names have no @ and no \): count separately,
+        // otherwise Mia could be locked out with it
+        $foreign = ! $user && User::where('username', $short)->first()?->isLocal();
+
+        $suffix = $closed ? ':closed' : ($foreign ? ':other' : '');
+        $keyDevice = 'sign-in:' . $short . '|' . $request->ip() . $suffix;
+        $keyName = $this->nameKey = self::lockKey($data['username']) . $suffix;
+
+        // Kinder sind nach 10 Fehlversuchen 5 Minuten gesperrt, alle anderen 30 Minuten. Unbekannte
+        // Namen wie Kinder (gleiche Antwort); mit Schulverzeichnis könnten sie ein Schulkonto sein,
+        // das noch nie hier war – dann wie Lehrkräfte.
+        // Children are locked for 5 minutes after 10 failed attempts, everyone else for 30 minutes.
+        // Unknown names like children (same answer); with a school directory they could be a school
+        // account that has never been here – then like teachers.
+        $shortLock = $pupil || (! $user && ! Directory::enabled());
 
         foreach ([[$keyName, 10], [$keyDevice, 6]] as [$key, $max]) {
             if (RateLimiter::tooManyAttempts($key, $max)) {
                 $sec = RateLimiter::availableIn($key);
-                return back()->withErrors(['username' => $sec > 120
-                    ? ($pupil
+                return back()->with('sign_in_problem', 'paused')->withErrors(['username' => $sec > 120
+                    ? ($shortLock
                         ? __('Zu viele falsche Versuche. Dieses Konto ist für :n Minuten gesperrt. Deine Lehrkraft kann die Sperre aufheben.', ['n' => (int) ceil($sec / 60)])
                         : __('Zu viele falsche Versuche. Dieses Konto ist für :n Minuten gesperrt. Ein Admin kann die Sperre aufheben.', ['n' => (int) ceil($sec / 60)]))
                     : __('Zu viele Versuche. Bitte warte :n Sekunden.', ['n' => $sec])])
@@ -89,19 +112,22 @@ class AuthController extends Controller
             }
         }
 
-        // Kinder sind nach 10 Fehlversuchen 5 Minuten gesperrt, alle anderen 30 Minuten
-        // Children are locked for 5 minutes after 10 failed attempts, everyone else for 30 minutes
-        $fail = function (string $message) use ($keyDevice, $keyName, $pupil) {
+        $fail = function (string $message) use ($keyDevice, $keyName, $shortLock) {
             RateLimiter::hit($keyDevice, 60);
-            RateLimiter::hit($keyName, $pupil ? 300 : 1800);
+            RateLimiter::hit($keyName, $shortLock ? 300 : 1800);
             return back()->withErrors(['username' => $message])->onlyInput('username');
         };
+
+        if ($closed) {
+            Hash::make($data['password']);   // gleich lange wie eine Prüfung / as long as a check
+            return $this->refused($fail);
+        }
 
         if ($user && $user->isLocal()) {
             // Eigenes Konto: Passwort prüfen
             // Own account: check password
             if (! Auth::validate($data)) {
-                return $fail(__('Name oder Passwort stimmt nicht.'));
+                return $this->refused($fail);
             }
         } else {
             // Schulkonto aus dem Verzeichnis (nur Lehrkräfte und Admins)
@@ -114,7 +140,7 @@ class AuthController extends Controller
         // Gesperrtes Konto (Benutzer → „Konto aktiv“): eigene Konten und Schulkonten gleich
         // Locked account (Users → “Account active”): own accounts and school accounts alike
         if (! $user->active) {
-            return $fail(__('Dieses Konto ist gesperrt. Frag den Admin.'));
+            return $fail(__('Dieses Konto ist gesperrt. Frag den Admin.'))->with('sign_in_problem', 'locked');
         }
         RateLimiter::clear($keyDevice);
         RateLimiter::clear($keyName);
@@ -132,7 +158,7 @@ class AuthController extends Controller
         if ($policy !== Mfa::OFF && $user->hasTwoFactor()) {
             // Noch nicht anmelden — erst den zweiten Faktor abfragen
             // Do not sign in yet — ask for the second factor first
-            $request->session()->put('login.2fa', ['id' => $user->id, 'until' => now()->addMinutes(5)->timestamp]);
+            $request->session()->put('login.2fa', ['id' => $user->id, 'until' => now()->addMinutes(5)->timestamp, 'password' => self::fingerprint($user)]);
             return redirect()->route('login.code');
         }
 
@@ -158,7 +184,10 @@ class AuthController extends Controller
     {
         $directory = Directory::fromSettings();
         if (! $directory) {
-            return $fail(__('Name oder Passwort stimmt nicht.'));
+            // Gleich lange rechnen wie bei einem vorhandenen Konto: Die Antwortzeit verrät keine Namen
+            // Compute as long as for an existing account: the response time reveals no names
+            Hash::make($password);
+            return $this->refused($fail);
         }
         try {
             $entry = $directory->authenticate($username, $password);
@@ -167,21 +196,21 @@ class AuthController extends Controller
             return back()->withErrors(['username' => __('Das Schulverzeichnis ist gerade nicht erreichbar. Bitte später noch einmal versuchen oder den Admin fragen.')])->onlyInput('username');
         }
         if (! $entry) {
-            return $fail(__('Name oder Passwort stimmt nicht.'));
+            return $this->refused($fail);
         }
 
         $groups = $this->groups = $entry['groups'];
         $admin = Directory::isMemberOf($groups, Setting::get('ldap_group_admin'));
         $teacherGroup = Setting::get('ldap_group_teacher');
         if (! $admin && (blank($teacherGroup) || ! Directory::isMemberOf($groups, $teacherGroup))) {
-            RateLimiter::hit(self::lockKey($username), 1800);
+            RateLimiter::hit($this->nameKey, 1800);
             return back()->withErrors(['username' => __('Dein Schulkonto ist für BilDaBooky nicht freigeschaltet. Frag den Admin.')])->onlyInput('username');
         }
 
         $name = preg_replace('/[^a-z0-9._-]/', '', Str::lower($entry['username'] ?: $username)) ?: Str::lower($username);
         $user = $this->findDirectoryUser($name, $entry['guid'] ?? null);
         if (! $user) {
-            return $fail(__('Name oder Passwort stimmt nicht.'));
+            return $this->refused($fail);
         }
         $parts = explode(' ', trim((string) $entry['name']), 2);
         $user->fill([
@@ -283,12 +312,27 @@ class AuthController extends Controller
             return $this->withoutSession();
         }
         if ($session->needsCode()) {
-            $request->session()->put('login.session', ['id' => $user->id, 'session' => $session->id, 'until' => now()->addMinutes(5)->timestamp]);
+            $request->session()->put('login.session', ['id' => $user->id, 'session' => $session->id, 'until' => now()->addMinutes(5)->timestamp, 'password' => self::fingerprint($user)]);
             return redirect()->route('login.session-code');
         }
         return $this->finish($request, $user, $session);
     }
 
+    /**
+     * Abgewiesen – für alle Fälle dieselbe Antwort: falsches Passwort, unbekannter Name,
+     * Klasse nicht freigegeben. Der Hinweis zur Klasse hilft den Kindern weiter.
+     *
+     * Refused – the same answer in every case: wrong password, unknown name, class not
+     * opened. The note about the class helps the children.
+     */
+    private function refused(callable $fail)
+    {
+        return SessionRequirement::required()
+            ? $fail(__('Name oder Passwort stimmt nicht, oder deine Klasse ist noch nicht freigegeben.'))->with('ask_teacher', true)
+            : $fail(__('Name oder Passwort stimmt nicht.'));
+    }
+
+    /** Name und Passwort stimmen, aber die Sitzung der Klasse ist inzwischen zu Ende / Name and password are right, but the class session has ended meanwhile */
     private function withoutSession()
     {
         return redirect()->route('login')->with('no_session', true)->withInput(request()->only('username'));
@@ -366,6 +410,20 @@ class AuthController extends Controller
         return $this->finish($request, $user, $session);
     }
 
+    /**
+     * Restzeit der laufenden Klassen-Sitzung in Sekunden. Ist sie zu Ende, antwortet
+     * schon EnsureClassSession mit 401; ohne Sitzungspflicht kommt null.
+     *
+     * Remaining time of the running class session in seconds. If it is over,
+     * EnsureClassSession already answers with 401; without a mandatory session it is null.
+     */
+    public function sessionRemaining(Request $request)
+    {
+        $session = SessionRequirement::appliesTo($request->user()) ? SessionRequirement::runningFor($request->user()) : null;
+
+        return response()->json(['remaining' => $session ? (int) max(0, now()->diffInSeconds($session->ends_at, false)) : null]);
+    }
+
     public function logout(Request $request)
     {
         Auth::logout();
@@ -375,13 +433,32 @@ class AuthController extends Controller
     }
 
     /**
-     * Sperre je Benutzername (wird beim Zurücksetzen des Passworts aufgehoben)
+     * Sperre je Benutzername (wird beim Zurücksetzen des Passworts aufgehoben); jede
+     * Schreibweise eines Kontos ergibt denselben Zähler (Directory::signInKey)
      *
-     * Lock per username (lifted when the password is reset)
+     * Lock per username (lifted when the password is reset); every spelling of an
+     * account gives the same counter (Directory::signInKey)
      */
     public static function lockKey(string $username): string
     {
-        return 'sign-in-name:' . Str::lower($username);
+        return 'sign-in-name:' . Directory::signInKey($username);
+    }
+
+    /**
+     * Fingerabdruck des Passworts: Wird es zwischen Passwort und Code geändert, gilt der
+     * Zwischenstand der Anmeldung nicht mehr
+     *
+     * Fingerprint of the password: if it is changed between password and code, the
+     * intermediate state of the sign-in is no longer valid
+     */
+    private static function fingerprint(User $user): string
+    {
+        return hash('sha256', (string) $user->getAuthPassword());
+    }
+
+    private static function samePassword(User $user, array $pending): bool
+    {
+        return hash_equals((string) ($pending['password'] ?? ''), self::fingerprint($user));
     }
 
     private function pendingUser(Request $request): ?User
@@ -390,7 +467,9 @@ class AuthController extends Controller
         if (! $p || $p['until'] < time()) {
             return null;
         }
-        return User::find($p['id']);
+        $user = User::find($p['id']);
+
+        return $user && self::samePassword($user, $p) ? $user : null;
     }
 
     /** @return array{0: User, 1: ClassSession}|null */
@@ -402,14 +481,14 @@ class AuthController extends Controller
         }
         $user = User::find($p['id']);
         $session = ClassSession::find($p['session']);
-        return $user && $session ? [$user, $session] : null;
+        return $user && $session && self::samePassword($user, $p) ? [$user, $session] : null;
     }
 
     private function finish(Request $request, User $user, ?ClassSession $session = null)
     {
         // zwischen Passwort und Code gesperrt / locked between password and code
         if (! $user->active) {
-            return redirect()->route('login')->withErrors(['username' => __('Dieses Konto ist gesperrt. Frag den Admin.')]);
+            return redirect()->route('login')->with('sign_in_problem', 'locked')->withErrors(['username' => __('Dieses Konto ist gesperrt. Frag den Admin.')]);
         }
         // vor der Anmeldung gewählte Sprache übernehmen
         // adopt the language chosen before sign-in
@@ -418,6 +497,7 @@ class AuthController extends Controller
         }
         Auth::login($user);
         $request->session()->regenerate();
+        $request->session()->put('signed_in_at', now()->timestamp);
         // wirksame Zwei-Faktor-Stufe dieser Anmeldung (inkl. Verzeichnisgruppen) für Konto und Pflichtprüfung
         // effective two-factor level of this sign-in (incl. directory groups) for the account and the mandatory check
         $request->session()->put('mfa_policy', $request->session()->pull('login.mfa') ?: Mfa::policy($user));

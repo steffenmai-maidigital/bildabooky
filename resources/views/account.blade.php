@@ -51,7 +51,7 @@
         <h2 style="margin-top:0">🔐 {{ __('Zwei-Faktor-Anmeldung') }}</h2>
         @if($codes)
             <div class="flash info">
-                <b>{{ __('Wiederherstellungscodes — jetzt notieren oder ausdrucken!') }}</b><br>
+                <b>{{ __('Wiederherstellungscodes – jetzt notieren oder ausdrucken!') }}</b><br>
                 {{ __('Jeder Code funktioniert genau einmal, falls das Handy fehlt. Sie werden nur jetzt angezeigt.') }}
             </div>
             <div class="codes">@foreach($codes as $c)<div>{{ $c }}</div>@endforeach</div>
@@ -64,21 +64,21 @@
             <div class="row">
                 <form method="post" action="{{ route('account.2fa.codes') }}">
                     @csrf
-                    <label>{{ $user->isLocal() ? __('Neue Wiederherstellungscodes (Passwort)') : __('Neue Wiederherstellungscodes (aktueller Code aus der App)') }}</label>
-                    <div class="row"><input type="password" name="password" required autocomplete="current-password"><button class="auto">🔄 {{ __('Neu erzeugen') }}</button></div>
+                    <label for="codes-password">{{ $user->isLocal() ? __('Neue Wiederherstellungscodes (Passwort)') : __('Neue Wiederherstellungscodes (aktueller Code aus der App)') }}</label>
+                    <div class="row"><input type="password" id="codes-password" name="password" required autocomplete="current-password"><button class="auto">🔄 {{ __('Neu erzeugen') }}</button></div>
                 </form>
                 @unless($user->twoFactorRequired())
                     <form method="post" action="{{ route('account.2fa.disable') }}">
                         @csrf @method('delete')
-                        <label>{{ $user->isLocal() ? __('Ausschalten (Passwort)') : __('Ausschalten (aktueller Code aus der App)') }}</label>
-                        <div class="row"><input type="password" name="password" required autocomplete="current-password"><button class="danger auto">{{ __('Ausschalten') }}</button></div>
+                        <label for="disable-password">{{ $user->isLocal() ? __('Ausschalten (Passwort)') : __('Ausschalten (aktueller Code aus der App)') }}</label>
+                        <div class="row"><input type="password" id="disable-password" name="password" required autocomplete="current-password"><button class="danger auto">{{ __('Ausschalten') }}</button></div>
                     </form>
                 @endunless
             </div>
         @elseif($setup)
             <ol>
                 <li>{{ __('Authenticator-App öffnen (z. B. Aegis, FreeOTP, Google oder Microsoft Authenticator).') }}</li>
-                <li>{{ __('Diesen QR-Code scannen — oder den Schlüssel von Hand eingeben.') }}</li>
+                <li>{{ __('Diesen QR-Code scannen – oder den Schlüssel von Hand eingeben.') }}</li>
                 <li>{{ __('Den angezeigten 6-stelligen Code unten eintragen.') }}</li>
             </ol>
             <div class="row" style="align-items:center">

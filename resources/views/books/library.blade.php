@@ -3,12 +3,12 @@
 @section('content')
     <div class="lib-head">
         <h1>{{ __('Hallo :name!', ['name' => $user->displayName()]) }} 👋</h1>
+        @if($classInfo)
+            <p class="class-info"><span>🏫 {{ __('Klasse :name', ['name' => $classInfo['name']]) }}</span>
+                @if($classInfo['teachers']->isNotEmpty())<span>{{ trans_choice('Klassenlehrkraft: :namen|Klassenlehrkräfte: :namen', $classInfo['teachers']->count(), ['namen' => $classInfo['teachers']->map->name->join(' ' . __('und') . ' ')]) }}</span>@endif
+            </p>
+        @endif
     </div>
-    @if($classInfo)
-        <p class="class-info">🏫 {{ __('Klasse :name', ['name' => $classInfo['name']]) }}
-            @if($classInfo['teachers']->isNotEmpty()) · ★ {{ trans_choice('Klassenlehrkraft: :namen|Klassenlehrkräfte: :namen', $classInfo['teachers']->count(), ['namen' => $classInfo['teachers']->map->name->join(' ' . __('und') . ' ')]) }}@endif
-        </p>
-    @endif
     @if($signIn)
         <div class="sign-in-bar" aria-label="{{ __('Anmeldung der Klassen') }}">
             @foreach($signIn as $a)
@@ -28,9 +28,7 @@
     <details class="library-section" data-section="mine" open>
         <summary><h2>📘 {{ __('Meine Bücher') }} <span class="count">{{ $mine->count() }}</span></h2></summary>
         <div class="shelf">
-            <button type="button" class="book-card new-card" data-new-book data-subject="">
-                <span>＋</span>{{ __('Neues Buch') }}
-            </button>
+            @include('partials.new-book-card', ['subject' => ''])
             @foreach($mine as $book)
                 @include('partials.book-card', ['book' => $book])
             @endforeach
@@ -42,7 +40,7 @@
         <details class="library-section" data-section="{{ $s['key'] }}" id="section-{{ $s['key'] }}" @unless($s['collapsed'] ?? false) open @endunless>
             <summary><h2>@if(! empty($s['symbol'])){{ $s['symbol'] }} @endif{{ $s['title'] }} <span class="count">{{ $s['count'] ?? $s['books']->count() }}</span></h2></summary>
             @if(! empty($s['classTeachers']) && $s['classTeachers']->isNotEmpty())
-                <p class="class-info">★ {{ trans_choice('Klassenlehrkraft: :namen|Klassenlehrkräfte: :namen', $s['classTeachers']->count(), ['namen' => $s['classTeachers']->map->name->join(' ' . __('und') . ' ')]) }}</p>
+                <p class="class-info">{{ trans_choice('Klassenlehrkraft: :namen|Klassenlehrkräfte: :namen', $s['classTeachers']->count(), ['namen' => $s['classTeachers']->map->name->join(' ' . __('und') . ' ')]) }}</p>
             @endif
             @if($s['notice'])<p class="hint section-notice">{{ $s['notice'] }}</p>@endif
             @if(! empty($s['class']) && ! empty($subjectsByClass[$s['class']]))
@@ -57,21 +55,21 @@
             @if(isset($s['pupils']))
                 @include('partials.pupil-shelf', ['s' => $s])
             @elseif(! empty($s['groups']))
+                <div class="section-groups">
                 @foreach($s['groups'] as $g)
                     <div class="section-group">
                         <h3 class="group-title">{{ $g['symbol'] }} {{ $g['title'] }} <span class="count">{{ $g['books']->count() }}</span></h3>
                         <div class="shelf">
                             @if(! empty($g['new']))
-                                <button type="button" class="book-card new-card" data-new-book data-subject="{{ $s['subject'] ?? '' }}">
-                                    <span>＋</span>{{ __('Neues Buch') }}
-                                </button>
+                                @include('partials.new-book-card', ['subject' => $s['subject'] ?? ''])
                             @endif
                             @foreach($g['books'] as $book)
-                                @include('partials.book-card', ['book' => $book, 'showAuthor' => $g['key'] !== 'mine', 'myVersions' => $g['myVersions'] ?? collect(), 'withoutSubject' => isset($s['subject'])])
+                                @include('partials.book-card', ['book' => $book, 'showAuthor' => $g['showAuthor'] ?? $g['key'] !== 'mine', 'myVersions' => $g['myVersions'] ?? collect(), 'withoutSubject' => isset($s['subject'])])
                             @endforeach
                         </div>
                     </div>
                 @endforeach
+                </div>
             @elseif($s['books']->isEmpty())
                 <div class="empty">{{ $s['empty'] ?? __('Hier ist noch nichts.') }}</div>
             @else
@@ -90,16 +88,16 @@
             <h2 style="margin-top:0">📘 {{ __('Neues Buch') }}</h2>
             <label for="title">{{ __('Wie heißt dein Buch?') }}</label>
             <input type="text" id="title" name="title" maxlength="120" placeholder="{{ __('Mein Buch') }}">
-            <label>{{ __('Welche Form?') }}</label>
-            <div class="format-choice">
+            <p class="label" id="new-format-label">{{ __('Welche Form?') }}</p>
+            <div class="format-choice" role="radiogroup" aria-labelledby="new-format-label">
                 <label><input type="radio" name="format" value="portrait" checked><i style="width:34px;height:48px"></i>{{ __('Hoch') }}</label>
                 <label><input type="radio" name="format" value="square"><i style="width:44px;height:44px"></i>{{ __('Quadrat') }}</label>
                 <label><input type="radio" name="format" value="landscape"><i style="width:52px;height:37px"></i>{{ __('Quer') }}</label>
             </div>
             @if($user->canLead() && $classes->isNotEmpty())
-                <label>{{ __('Was für ein Buch?') }}</label>
-                <div class="kind-choice">
-                    <label><input type="radio" name="kind" value="own" checked><b>📖 {{ __('Eigenes Buch') }}</b><span>{{ __('Nur für dich — teilen kannst du es später.') }}</span></label>
+                <p class="label" id="new-kind-label">{{ __('Was für ein Buch?') }}</p>
+                <div class="kind-choice" role="radiogroup" aria-labelledby="new-kind-label">
+                    <label><input type="radio" name="kind" value="own" checked><b>📖 {{ __('Eigenes Buch') }}</b><span>{{ __('Nur für dich – teilen kannst du es später.') }}</span></label>
                     <label><input type="radio" name="kind" value="class"><b>👥 {{ __('Klassenbuch') }}</b><span>{{ __('Die ganze Klasse schreibt gemeinsam darin.') }}</span></label>
                     <label><input type="radio" name="kind" value="template"><b>📋 {{ __('Vorlage') }}</b><span>{{ __('Jedes Kind legt daraus seine eigene Version an, die du sehen kannst.') }}</span></label>
                 </div>
@@ -113,7 +111,7 @@
                 <select id="new-subject" name="subject_id"></select>
             @endif
             <div class="actions">
-                <button class="primary">{{ __('Los geht\'s') }}</button>
+                <button class="primary">{{ __('Los geht’s') }}</button>
                 <button type="button" onclick="this.closest('dialog').close()">{{ __('Abbrechen') }}</button>
             </div>
         </form>

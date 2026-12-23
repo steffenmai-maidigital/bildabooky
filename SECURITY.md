@@ -18,9 +18,37 @@ Auswirkungen.
 
 ### Unterstützte Versionen
 
-Korrekturen gibt es für die **jeweils neueste Version** (Schema JJMMTTNN,
-siehe [README](README.md#versionen-und-docker-abbilder)). Bitte vor einer
-Meldung prüfen, ob das Problem dort noch besteht.
+Korrekturen gibt es nur für die **neueste Version** (Schema JJMMTTNN, siehe
+[README](README.md#versionen-und-docker-images)). Ältere Versionen bleiben auf ghcr.io
+abrufbar, bekommen aber keine Patches mehr. Vor einer Meldung bitte prüfen, ob das
+Problem in der neuesten Version noch besteht.
+
+GitHub baut das Image der neuesten Version **jeden Montag** neu, mit aktuellen Patches für
+PHP, Debian und die PHP-Pakete. Diese Patches kommen mit
+`docker compose pull && docker compose up -d` auf den Server, auch wenn die Versionsnummer
+gleich bleibt. Wer das Image selbst baut, holt sie mit einem
+[Bau ohne Zwischenspeicher](installation/docker.md#selbst-bauen).
+
+### Image prüfen
+
+An jedem Image, das nach Version 26112001 gebaut wurde, hängen eine Stückliste (SBOM) und
+ein Herkunftsnachweis (Provenance). Die Stückliste nennt alle enthaltenen Pakete, der
+Nachweis den Quellstand und den Lauf auf GitHub:
+
+```bash
+docker buildx imagetools inspect ghcr.io/steffenmai-maidigital/bildabooky:latest --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ghcr.io/steffenmai-maidigital/bildabooky:latest --format '{{ json .Provenance }}'
+```
+
+Ob für die PHP-Pakete im Image Schwachstellen bekannt sind, zeigt Composer (braucht
+Internet):
+
+```bash
+docker run --rm --entrypoint composer ghcr.io/steffenmai-maidigital/bildabooky:latest audit --no-dev
+```
+
+Dieselbe Prüfung läuft auf GitHub bei jedem Neubau. Eine Meldung bedeutet nicht
+zwingend, dass BilDaBooky betroffen ist; meist hilft ein Update.
 
 ### Eingebaute Schutzmaßnahmen
 
@@ -35,14 +63,20 @@ Meldung prüfen, ob das Problem dort noch besteht.
 - **Passwörter** nur als bcrypt-Hash; optional Zwei-Faktor (TOTP). Ein
   Passwortwechsel beendet die anderen Sitzungen der Person.
 - **Konten sperren:** Admins sperren Konten von Lehrkräften und Admins
-  („Konto aktiv“); eine laufende Sitzung endet bei der nächsten Anfrage.
+  („Konto aktiv“); eine laufende Sitzung endet bei der nächsten Anfrage. Eine
+  Anmeldung mit Schulkonto gilt höchstens 10 Stunden.
 - **Bremse gegen Passwort-Raten:** je Name und Gerät sowie je Name allein
   (10 Fehlversuche → Kinder 5, sonst 30 Minuten gesperrt, unabhängig von der
-  IP-Adresse); wer die Person verwaltet, hebt die Sperre unter **Benutzer** auf.
+  IP-Adresse und von der Schreibweise des Namens); wer die Person verwaltet,
+  hebt die Sperre unter **Benutzer** auf.
+- **Keine Auskunft über Namen:** Eine abgewiesene Anmeldung ergibt immer
+  dieselbe Meldung, ob das Passwort falsch, der Name unbekannt oder die Klasse
+  nicht freigegeben ist.
 - **Sicherung zum Herunterladen** nur per Formular mit Passwort bzw. App-Code
   und ohne den App-Schlüssel.
 - **Kein Standardpasswort:** Das erste Admin-Passwort ist zufällig und muss
-  geändert werden.
+  geändert werden. Demo-Konten verlieren im Normalbetrieb ihr bekanntes
+  Passwort.
 - **Gegen eingeschleusten Code:** Buchinhalte gelangen nie als HTML in die
   Seite; strenge Content-Security-Policy (nur eigener Server), Schutz gegen
   Einbetten in fremde Seiten, `nosniff`, CSRF-Schutz aller Formulare.
@@ -72,9 +106,19 @@ SQL-Injection, Passwort-Raten, Header, Standardpasswörter).
   Einstellung funktioniert. Bekannte Folge: Jedes Gerät in diesen Netzen kann
   mit einer gefälschten Kopfzeile `X-Forwarded-For` eine andere Adresse
   vortäuschen; die Anmeldebremse je Adresse greift dann nicht, die Sperre je
-  Benutzername schon. Wer das vermeiden will, trägt nur die IP des Reverse
+  Konto schon. Wer das vermeiden will, trägt nur die IP des Reverse
   Proxys ein.
-- Regelmäßig auf die neueste Version aktualisieren.
+- **Protokolle aus der Zeit vor 26112001 löschen.** War das Verzeichnis bei einer
+  Anmeldung nicht erreichbar, konnte bis Version 26101802 der Anfang des eingegebenen
+  Passworts im Fehlerprotokoll stehen (`storage/logs`). Nach dem Update einmal ausführen:
+
+  ```bash
+  docker exec bildabooky sh -c 'rm -f storage/logs/laravel*.log'
+  ```
+
+  Kopien des Volumes `bildabooky_app-storage` ebenfalls löschen. Gab es in dieser Zeit
+  Störungen des Verzeichnisses, die Passwörter der Betroffenen ändern.
+- Mindestens einmal im Monat aktualisieren, auch ohne neue Versionsnummer.
 
 ## English
 
@@ -90,9 +134,37 @@ description, steps to reproduce and, if known, the possible impact.
 
 ### Supported versions
 
-Fixes are provided for the **latest version** (scheme YYMMDDNN, see the
-[README](README.en.md#versions-and-docker-images)). Please check whether the
-problem still exists there before reporting it.
+Fixes are only provided for the **latest version** (scheme YYMMDDNN, see the
+[README](README.en.md#versions-and-docker-images)). Older versions remain available on
+ghcr.io but no longer get patches. Before reporting, please check whether the problem
+still exists in the latest version.
+
+GitHub rebuilds the image of the latest version **every Monday** with current patches for
+PHP, Debian and the PHP packages. `docker compose pull && docker compose up -d` brings
+these patches to your server, even if the version number stays the same. If you build the
+image yourself, you get them with a
+[build without the cache](installation/en/docker.md#building-it-yourself).
+
+### Checking the image
+
+Every image built after version 26112001 carries a bill of materials (SBOM) and a
+provenance record. The bill of materials lists all packages it contains, the provenance
+names the source state and the run on GitHub:
+
+```bash
+docker buildx imagetools inspect ghcr.io/steffenmai-maidigital/bildabooky:latest --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ghcr.io/steffenmai-maidigital/bildabooky:latest --format '{{ json .Provenance }}'
+```
+
+Composer shows whether vulnerabilities are known for the PHP packages in the image (needs
+internet access):
+
+```bash
+docker run --rm --entrypoint composer ghcr.io/steffenmai-maidigital/bildabooky:latest audit --no-dev
+```
+
+GitHub runs the same check on every rebuild. An advisory does not necessarily mean that
+BilDaBooky is affected; usually an update helps.
 
 ### Built-in protections
 
@@ -107,15 +179,19 @@ problem still exists there before reporting it.
 - **Passwords** only as bcrypt hashes; optional two-factor (TOTP). A password
   change ends the person's other sessions.
 - **Locking accounts:** admins lock accounts of teachers and admins
-  (“Account active”); a running session ends with the next request.
+  (“Account active”); a running session ends with the next request. A sign-in
+  with a school account is valid for 10 hours at most.
 - **Protection against password guessing:** per name and device and per name
   alone (10 failures → locked for 5 minutes for children, otherwise 30,
-  independent of the IP address); whoever manages the person lifts the lock
-  under **Users**.
+  independent of the IP address and of the spelling of the name); whoever
+  manages the person lifts the lock under **Users**.
+- **No information about names:** a refused login always gives the same
+  message, whether the password is wrong, the name is unknown or the class is
+  not open.
 - **Backup download** only via a form with password or app code and without
   the app key.
 - **No default password:** the first admin password is random and must be
-  changed.
+  changed. Demo accounts lose their well-known password in normal operation.
 - **Against injected code:** book content never reaches the page as HTML;
   strict Content Security Policy (own server only), protection against
   framing, `nosniff`, CSRF protection on all forms.
@@ -144,6 +220,16 @@ SQL injection, password guessing, headers, default passwords).
   `172.16.0.0/12`, `192.168.0.0/16`) so that a reverse proxy works without
   further settings. Known consequence: any device in these networks can fake
   another address with a forged `X-Forwarded-For` header; the sign-in throttle
-  per address then does not apply, the lock per user name still does. To
+  per address then does not apply, the lock per account still does. To
   avoid this, enter only the reverse proxy's IP.
-- Update to the latest version regularly.
+- **Delete logs from before 26112001.** Up to version 26101802, the beginning of the
+  password entered could end up in the error log (`storage/logs`) if the directory was not
+  reachable during a sign-in. Run this once after the update:
+
+  ```bash
+  docker exec bildabooky sh -c 'rm -f storage/logs/laravel*.log'
+  ```
+
+  Delete copies of the volume `bildabooky_app-storage` as well. If the directory had outages in
+  that time, change the passwords of the people affected.
+- Update at least once a month, even without a new version number.

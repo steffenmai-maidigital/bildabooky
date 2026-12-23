@@ -253,15 +253,21 @@
         return inner;
     };
 
-    /** Vorschaubild: passt die Seite in eine quadratische Box / Preview image: fits the page into a square box */
+    /**
+     * Vorschaubild: das Buch so groß, wie es in den Platz auf dem Regalbrett passt
+     * (rechts bleibt ein Rand für die Blattkante)
+     *
+     * Preview image: the book as big as it fits into its place on the shelf board
+     * (a margin on the right for the page edge)
+     */
     BDB.preview = function (box, page, format) {
         const h = BDB.height(format);
-        const size = box.clientWidth || 180;
-        const width = h > BDB.WIDTH ? size * BDB.WIDTH / h : size;
+        const wide = box.clientWidth || 180, high = box.clientHeight || wide;
         const frame = document.createElement('div');
+        frame.className = 'book-look';
         box.textContent = '';
         box.appendChild(frame);
-        BDB.page(frame, page, format, { width: Math.round(width * 0.92) });
+        BDB.page(frame, page, format, { width: Math.round(Math.min(wide * 0.94, high * BDB.WIDTH / h)) });
     };
 
     // Alle Vorschaubilder auf der Seite: <div data-bdb-preview='{"format":..,"page":..}'>

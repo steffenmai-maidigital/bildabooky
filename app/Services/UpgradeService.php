@@ -70,8 +70,8 @@ class UpgradeService
         if (version_compare($installedVersion, $packageVersion, '>')) {
             throw new \RuntimeException(
                 'Downgrade abgelehnt: Die Datenbank stammt von Version ' . $installedVersion
-                . ', dieses Abbild hat nur Version ' . $packageVersion . '. Es wurde nichts verändert. '
-                . 'Entweder das Abbild mit Version ' . $installedVersion . ' oder neuer starten, '
+                . ', dieses Image hat nur Version ' . $packageVersion . '. Es wurde nichts verändert. '
+                . 'Entweder das Image mit Version ' . $installedVersion . ' oder neuer starten, '
                 . 'oder vorher die Sicherung aus /data/backups zurückspielen, die zu Version ' . $packageVersion . ' passt.'
             );
         }

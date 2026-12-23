@@ -27,6 +27,33 @@
 
     const COLOURS = ['#26324a', '#ffffff', '#e63946', '#ff7a3d', '#ffd166', '#2a9d8f', '#3d7bff', '#8e5cf7', '#ff6fb5', '#7a4b2a', '#8d99ae', '#000000'];
     const BACKGROUNDS = ['#ffffff', '#fff6e5', '#ffe7da', '#ffe3ec', '#f3e8ff', '#e8f6ff', '#e3f6ef', '#eefbe9', '#fffbd6', '#f2ede4', '#26324a', '#111111'];
+    // Namen der Farben (Erklär-Blase und Bildschirmleser) / names of the colours (explanation bubble and screen readers)
+    const COLOUR_NAMES = {
+        '#26324a': t('Dunkelblau'), '#ffffff': t('Weiß'), '#e63946': t('Rot'), '#ff7a3d': t('Orange'), '#ffd166': t('Gelb'),
+        '#2a9d8f': t('Türkis'), '#3d7bff': t('Blau'), '#8e5cf7': t('Lila'), '#ff6fb5': t('Rosa'), '#7a4b2a': t('Braun'),
+        '#8d99ae': t('Grau'), '#000000': t('Schwarz'),
+    };
+    // Gezeichnete Symbole statt Zeichen aus der Geräteschrift (↶ ⇤ ▢ ◀), die überall anders aussehen; siehe partials/icon.blade.php
+    // Drawn symbols instead of characters from the device font (↶ ⇤ ▢ ◀), which look different everywhere; see partials/icon.blade.php
+    const ICONS = {
+        plus: '<path d="M12 5v14M5 12h14"/>',
+        undo: '<path d="M8.5 4.5 4 9l4.5 4.5"/><path d="M4.5 9H14a5.5 5.5 0 0 1 0 11h-3.5"/>',
+        rotate: '<path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.7"/><path d="M20 3.5v4.8h-4.8"/>',
+        left: '<path d="M4 6h16M4 12h10M4 18h13"/>',
+        center: '<path d="M4 6h16M7 12h10M5.5 18h13"/>',
+        right: '<path d="M4 6h16M10 12h10M7 18h13"/>',
+        rectangle: '<path d="M3.5 6h17v12h-17z" fill="currentColor"/>',
+        rounded: '<rect x="3.5" y="6" width="17" height="12" rx="4.5" fill="currentColor"/>',
+        circle: '<circle cx="12" cy="12" r="8" fill="currentColor"/>',
+        // Seite mit Pfeil: eine Stelle nach vorne, nach hinten / page with an arrow: one place forward, back
+        pageLeft: '<path d="M13.5 4.5h7.5v15h-7.5z" fill="currentColor"/><path d="M6.5 7.8 2.5 12l4 4.2M3 12h7"/>',
+        pageRight: '<path d="M3 4.5h7.5v15H3z" fill="currentColor"/><path d="M17.5 7.8l4 4.2-4 4.2M21 12h-7"/>',
+        pageCopy: '<path d="M8.5 7.5h11v13h-11z"/><path d="M5 16.5H4.5v-13h11V4"/><path d="M14 11v6M11 14h6"/>',
+        trash: '<path d="M4 6.5h16M9.5 6V3.8h5V6M6 6.5l1 14h10l1-14M10 10.5v6M14 10.5v6"/>',
+    };
+    const icon = (name) => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICONS[name] + '</svg>';
+    // Höchstzahl der Teile auf einer Seite (PageController) / most parts on one page (PageController)
+    const MAX_ELEMENTS = 300;
     // Sticker in Gruppen: [Name, Reiterbild, Liste]. Nur Emojis bis Unicode 12,
     // damit auch ältere Tablets sie kennen.
     // Stickers in groups: [name, tab image, list]. Only emojis up to Unicode 12,
@@ -86,11 +113,19 @@
             headers: { 'X-CSRF-TOKEN': E.csrf, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } };
         if (body instanceof FormData) opts.body = body;
         else if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
-        const r = await fetch(url, opts);
-        if (r.status === 419 || r.status === 401) throw new Error(t('Du bist nicht mehr angemeldet. Bitte Seite neu laden.'));
+        let r;
+        try { r = await fetch(url, opts); }
+        catch (e) { throw new Error(t('Keine Verbindung zum Server.')); }
         if (!r.ok) {
             let data = null;
             try { data = await r.json(); } catch (e) { /* kein JSON / no JSON */ }
+            if (r.status === 419 || r.status === 401) {
+                // eigener Grund (Sitzung beendet, Passwort geändert, Konto gesperrt) statt Laravels englischem Standardtext
+                // our own reason (session over, password changed, account locked) instead of Laravel's English default
+                const own = r.status === 401 && data && data.message && data.message !== 'Unauthenticated.';
+                signedOutNow(own ? data.message : t('Du bist nicht mehr angemeldet.'));
+                throw new Error(t('Du bist nicht mehr angemeldet.'));
+            }
             const error = new Error((data && data.message) || ('HTTP ' + r.status));
             error.status = r.status;
             error.data = data;
@@ -105,7 +140,92 @@
         if (kind === 'error' && text) statusEl.title = text;
     }
 
+    // ---- Abgemeldet: Entwurf im Tab / Signed out: draft in the tab ------------
+    // Endet die Anmeldung mitten im Buch (Sitzung der Klasse vorbei, Passwort geändert,
+    // zu lange weg), geht nichts verloren: Alles Ungespeicherte liegt als Entwurf im
+    // sessionStorage – nur in diesem Tab, nur für dieses Konto. Nach dem Anmelden öffnet
+    // sich das Buch wieder, und der Entwurf wird mit dem Stand auf dem Server
+    // zusammengeführt und gespeichert.
+    // If the sign-in ends in the middle of a book (class session over, password changed,
+    // away for too long), nothing is lost: everything unsaved is kept as a draft in
+    // sessionStorage – in this tab only, for this account only. After signing in, the
+    // book opens again and the draft is merged with the state on the server and saved.
+    const DRAFT_KEY = 'bdb-draft-' + E.user + '-' + book.id;
+    let signedOut = false;
+
+    function keepDraft() {
+        const pages = book.pages.filter((s) => {
+            const b = baseOf.get(s.id);
+            return b && stable({ b: b.b, e: b.e }) !== stable({ b: s.background, e: s.elements });
+        }).map((s) => ({ id: s.id, base: baseOf.get(s.id), b: s.background, e: s.elements }));
+        const drawing = painting && painting.strokes.length ? { page: page().id, strokes: painting.strokes } : null;
+        const title = R.manage && $('ed-title').value !== savedTitle ? $('ed-title').value : null;
+        try {
+            if (pages.length || drawing || title !== null) {
+                sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ pages, drawing, title }));
+            }
+        } catch (e) { /* kein Platz oder kein Speicher / no space or no storage */ }
+    }
+
+    function dropDraft() {
+        try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) { /* egal / ignore */ }
+    }
+
+    function signedOutNow(reason) {
+        if (signedOut) return;
+        signedOut = true;
+        planned.forEach((timer) => clearTimeout(timer));
+        planned.clear();
+        if (editing) finishText();
+        keepDraft();
+        if (dialog.open) dialog.close();
+        const box = document.createElement('div');
+        box.className = 'ed-signed-out';
+        box.innerHTML = '<h2 style="margin-top:0"></h2><p></p><div class="actions"><button type="button" class="primary"></button></div>';
+        box.querySelector('h2').textContent = reason;
+        box.querySelector('p').textContent = t('Melde dich in diesem Fenster neu an. Dann öffnet sich dein Buch wieder, und was du geschrieben und gemalt hast, ist wieder da.');
+        const b = box.querySelector('button');
+        b.textContent = t('Neu anmelden');
+        b.addEventListener('click', () => location.reload());
+        showDialog(box);
+    }
+
+    /**
+     * Entwurf nach dem erneuten Anmelden übernehmen: je Seite mit dem Stand des
+     * Servers zusammenführen (was andere inzwischen geändert haben, bleibt)
+     *
+     * Take over the draft after signing in again: merge per page with the
+     * server's state (what others changed in the meantime is kept)
+     */
+    function restoreDraft() {
+        let draft = null;
+        try { draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) { /* egal / ignore */ }
+        if (!draft) return;
+        (draft.pages || []).forEach((d) => {
+            const s = book.pages.find((x) => x.id === d.id);
+            if (!s) return;
+            const server = { background: s.background, elements: s.elements, version: s.version };
+            const before = stable({ b: s.background, e: s.elements });
+            baseOf.set(s.id, d.base);
+            s.background = d.b;
+            s.elements = d.e;
+            merge(s, server);
+            if (stable({ b: s.background, e: s.elements }) !== before) scheduleSave(s);
+        });
+        if (draft.title) {
+            $('ed-title').value = draft.title;
+            scheduleTitle();
+        }
+        const i = draft.drawing ? book.pages.findIndex((x) => x.id === draft.drawing.page) : -1;
+        if (i >= 0) {
+            showPage(i);
+            startPainting(draft.drawing.strokes);
+        } else if (!planned.size) dropDraft();
+    }
+
     function scheduleSave(s) {
+        // abgemeldet: nur noch den Entwurf fortschreiben / signed out: only keep the draft up to date
+        if (signedOut) { keepDraft(); return; }
         clearTimeout(planned.get(s.id));
         planned.set(s.id, setTimeout(() => save(s), 700));
         status('pending');
@@ -114,6 +234,7 @@
     function save(s, keepalive) {
         clearTimeout(planned.get(s.id));
         planned.delete(s.id);
+        if (signedOut) { keepDraft(); return Promise.resolve(); }
         running++;
         status('saving');
         const before = chains.get(s.id) || Promise.resolve();
@@ -145,7 +266,8 @@
                     return;
                 }
                 error = true;
-                status('error', e.message);
+                status('error', signedOut ? e.message : t('Nicht gespeichert') + ': ' + e.message);
+                if (signedOut) return;
                 // später erneut versuchen (z. B. kurz kein WLAN)
                 // try again later (e.g. no Wi-Fi for a moment)
                 if (!planned.has(s.id)) planned.set(s.id, setTimeout(() => save(s), 5000));
@@ -153,22 +275,37 @@
             .finally(() => {
                 inFlight.delete(s.id);
                 running--;
-                if (!running && !planned.size && !error) status('ok');
+                if (!running && !planned.size && !error) { status('ok'); if (!painting) dropDraft(); }
             });
         chains.set(s.id, p);
         return p;
     }
 
+    // Titel: beim Tippen verzögert, beim Verlassen sofort / title: delayed while typing, at once on leaving
+    let titleTimer = null;
+    let savedTitle = $('ed-title').value;
+    function saveTitle(keepalive) {
+        if (titleTimer === null) return Promise.resolve();
+        clearTimeout(titleTimer);
+        titleTimer = null;
+        return changeBook({ title: $('ed-title').value }, keepalive).catch(() => {});
+    }
+
     function saveAll(keepalive) {
         const pending = [...planned.keys()];
-        return Promise.all(pending.map((id) => {
+        return Promise.all([saveTitle(keepalive)].concat(pending.map((id) => {
             const s = book.pages.find((x) => x.id === id);
             return s ? save(s, keepalive) : null;
-        }));
+        })));
     }
 
     window.addEventListener('beforeunload', (e) => {
         if (editing) finishText();
+        // abgemeldet, Sitzung zu Ende (partials/session-clock) oder Speichern gescheitert: Entwurf behalten
+        // signed out, session over (partials/session-clock) or saving failed: keep the draft
+        if (signedOut || window.BDB_SESSION_OVER || error) keepDraft();
+        if (signedOut || window.BDB_SESSION_OVER) return;
+        saveTitle(true);
         if (planned.size || running) { saveAll(true); e.preventDefault(); e.returnValue = ''; }
     });
     document.addEventListener('visibilitychange', () => {
@@ -219,7 +356,9 @@
         s.background = (base.b !== null && s.background !== base.b) ? s.background : server.background;
         s.elements = result;
         s.version = server.version;
-        baseOf.set(s.id, { b: server.background, e: server.elements });
+        // eigene Kopie: sonst änderte die nächste Bearbeitung auch den Vergleichsstand
+        // own copy: otherwise the next edit would also change the state to compare with
+        baseOf.set(s.id, { b: server.background, e: JSON.parse(JSON.stringify(server.elements)) });
         // Rückgängig würde sonst Änderungen der anderen zurückdrehen
         // otherwise undo would revert the others' changes
         undoHistory.delete(s.id);
@@ -277,7 +416,7 @@
         }
         presence(r.others || []);
         const title = $('ed-title');
-        if (r.title && document.activeElement !== title && title.value !== r.title) title.value = r.title;
+        if (r.title && document.activeElement !== title && titleTimer === null && title.value !== r.title) title.value = savedTitle = r.title;
     }
 
     let others = [];
@@ -307,13 +446,13 @@
 
     function snapshot(s) { return JSON.stringify({ b: s.background, e: s.elements }); }
 
-    function remember(snap) {
-        const s = page();
+    function remember(snap, s) {
+        s = s || page();
         const v = undoHistory.get(s.id) || [];
         v.push(snap || snapshot(s));
         if (v.length > 60) v.shift();
         undoHistory.set(s.id, v);
-        undoBtn.disabled = false;
+        if (s === page()) undoBtn.disabled = false;
     }
 
     function undo() {
@@ -361,6 +500,9 @@
 
     function draw() {
         const s = page();
+        // erst die Spalte zeigen, dann messen: sonst ist die Seite beim Öffnen zu breit und wird abgeschnitten
+        // show the column first, then measure: otherwise the page is too wide on opening and gets cut off
+        props.hidden = false;
         inner = BDB.page(frame, s, format, { width: fittingWidth() });
         scale = parseFloat(inner.dataset.scale) || 1;
         // 1 Bildschirmpixel in Seiteneinheiten
@@ -369,7 +511,27 @@
         if (selected && !element(selected)) selected = null;
         if (selected) mark();
         properties();
+        liftAboveSheet();
         undoBtn.disabled = !(undoHistory.get(s.id) || []).length;
+    }
+
+    /**
+     * Tablet hochkant und Telefon: Die Eigenschaften liegen als Blatt über dem
+     * unteren Rand. Liegt das gewählte Teil darunter, rückt die Seite hoch.
+     *
+     * Tablet upright and phone: the properties lie as a sheet above the bottom
+     * edge. If the selected part is underneath, the page moves up.
+     */
+    function liftAboveSheet() {
+        const x = selected && element(selected);
+        let lift = 0;
+        if (x && window.innerWidth <= 900) {
+            const top = stage.getBoundingClientRect().top + (stage.clientHeight - frame.offsetHeight) / 2;
+            const covered = top + (x.y + x.h) * scale + 36 - (window.innerHeight - props.offsetHeight);
+            const room = top + x.y * scale - stage.getBoundingClientRect().top - 56;   // oben bleibt der Drehgriff frei / the rotate handle stays clear at the top
+            lift = Math.max(0, Math.min(covered, room));
+        }
+        frame.style.transform = lift ? 'translateY(' + -Math.round(lift) + 'px)' : '';
     }
 
     function mark() {
@@ -378,7 +540,7 @@
         k.classList.add('ed-selected');
         const r = document.createElement('div');
         r.className = 'ed-selection';
-        r.innerHTML = '<span class="ed-handle ed-rotate" title="' + t('Drehen') + '">↻</span>'
+        r.innerHTML = '<span class="ed-handle ed-rotate" title="' + t('Drehen') + '">' + icon('rotate') + '</span>'
             + '<span class="ed-handle ed-resize" title="' + t('Größe') + '"></span>';
         k.appendChild(r);
     }
@@ -565,12 +727,31 @@
         return { x: round((BDB.WIDTH - w) / 2 + offset), y: round((ph - h) / 2 + offset) };
     }
 
-    function add(x) {
-        remember();
-        page().elements.push(x);
-        selected = x.id;
-        draw();
-        changed();
+    /** Passt noch etwas auf die Seite? / Is there still room on the page? */
+    function hasRoom() {
+        if (page().elements.length < MAX_ELEMENTS) return true;
+        alert(t('Diese Seite ist voll. Nimm eine neue Seite.'));
+        return false;
+    }
+
+    /**
+     * Teil auf eine Seite legen. s: die Seite, auf der es begonnen wurde – nach dem
+     * Hochladen kann längst eine andere offen sein.
+     *
+     * Put a part on a page. s: the page on which it was started – after the
+     * upload another one may be open.
+     */
+    function add(x, s) {
+        s = s || page();
+        if (!book.pages.includes(s)) return;   // inzwischen gelöscht / deleted in the meantime
+        if (editing && s === page()) finishText();
+        remember(null, s);
+        s.elements.push(x);
+        if (s === page()) {
+            selected = x.id;
+            draw();
+        }
+        changed(s);
     }
 
     function newText() {
@@ -639,8 +820,7 @@
             const max = Math.min(640, BDB.height(format) * 0.6);
             const f = Math.min(max / b.w, max / b.h);
             const w = round(b.w * f), h = round(b.h * f);
-            if (page() !== s) return;
-            add(Object.assign({ id: newId(), type: 'image', media: m.id, flip: false, w, h, r: 0 }, centre(w, h)));
+            add(Object.assign({ id: newId(), type: 'image', media: m.id, flip: false, w, h, r: 0 }, centre(w, h)), s);
             companion('photo');
         } catch (e) {
             status('error', e.message);
@@ -650,9 +830,32 @@
 
     // ---- Malen / Painting --------------------------------------------------
 
-    function startPainting() {
+    /**
+     * Malmodus; strokes: Striche einer Zeichnung, die noch nicht gespeichert ist
+     *
+     * Paint mode; strokes: strokes of a drawing that has not been saved yet
+     */
+    function startPainting(strokes) {
         if (editing) finishText();
         selected = null;
+        // erst die Stiftleiste, dann zeichnen: die Seite nutzt den Platz der weggeräumten Leisten
+        // first the pen bar, then draw: the page uses the room of the bars that were cleared away
+        const ed = document.getElementById('ed');
+        const bar = document.createElement('div');
+        bar.className = 'ed-paint-bar';
+        bar.setAttribute('role', 'toolbar');
+        bar.setAttribute('aria-label', t('Malen'));
+        const colourButtons = COLOURS.map((f) => '<button type="button" class="ed-colour" data-colour="' + f + '" style="background:' + f + '" aria-label="' + (COLOUR_NAMES[f] || f) + '"></button>').join('');
+        bar.innerHTML = '<div class="ed-paint-group ed-paint-colours">' + colourButtons + '</div>'
+            + '<div class="ed-paint-group">'
+            + [6, 12, 26, 48].map((b, i) => '<button type="button" class="ed-width" data-width="' + b + '" aria-label="' + t('Strichstärke :n', { n: i + 1 }) + '"><i style="width:' + (b / 2 + 4) + 'px;height:' + (b / 2 + 4) + 'px"></i></button>').join('')
+            + '<button type="button" class="ed-eraser" title="' + t('Radierer') + '">🧽</button>'
+            + '<button type="button" class="ed-stroke-undo" title="' + t('Rückgängig') + '">' + icon('undo') + '</button></div>'
+            + '<div class="ed-paint-group"><button type="button" class="ed-paint-cancel">' + t('Abbrechen') + '</button>'
+            + '<button type="button" class="ed-paint-done primary">✓ ' + t('Fertig') + '</button></div>';
+        document.body.appendChild(bar);
+        ed.classList.add('ed-painting');
+        ed.style.setProperty('--paint', bar.offsetHeight + 'px');
         draw();
         const q = 1.5;                       // Auflösung der Zeichnung je Seiteneinheit / drawing resolution per unit
         const ph = BDB.height(format);
@@ -668,26 +871,18 @@
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        painting = { c, ctx, q, strokes: [], colour: '#26324a', width: 12, eraser: false, active: null };
+        painting = { c, ctx, q, strokes: Array.isArray(strokes) ? strokes : [], colour: '#26324a', width: 12, eraser: false, active: null };
         companion('paint');
 
-        const bar = document.createElement('div');
-        bar.className = 'ed-paint-bar';
-        const colourButtons = COLOURS.map((f) => '<button class="ed-colour" data-colour="' + f + '" style="background:' + f + '" aria-label="' + f + '"></button>').join('');
-        bar.innerHTML = '<div class="ed-paint-group">' + colourButtons + '</div>'
-            + '<div class="ed-paint-group">'
-            + [6, 12, 26, 48].map((b) => '<button class="ed-width" data-width="' + b + '"><i style="width:' + (b / 2 + 4) + 'px;height:' + (b / 2 + 4) + 'px"></i></button>').join('')
-            + '<button class="ed-eraser" title="' + t('Radierer') + '">🧽</button>'
-            + '<button class="ed-stroke-undo" title="' + t('Rückgängig') + '">↶</button></div>'
-            + '<div class="ed-paint-group"><button class="ed-paint-cancel">' + t('Abbrechen') + '</button>'
-            + '<button class="ed-paint-done primary">✓ ' + t('Fertig') + '</button></div>';
-        document.body.appendChild(bar);
         painting.bar = bar;
-        document.getElementById('ed').classList.add('ed-painting');
+
+        if (painting.strokes.length) repaint();
 
         const refresh = () => {
             bar.querySelectorAll('.ed-colour').forEach((b) => b.classList.toggle('on', !painting.eraser && b.dataset.colour === painting.colour));
             bar.querySelectorAll('.ed-width').forEach((b) => b.classList.toggle('on', +b.dataset.width === painting.width));
+            // die Punkte zeigen den Strich, wie er wird / the dots show the stroke as it will be
+            bar.style.setProperty('--pen', painting.colour);
             bar.querySelector('.ed-eraser').classList.toggle('on', painting.eraser);
         };
         refresh();
@@ -758,8 +953,10 @@
         painting = null;
         m.bar.remove();
         document.getElementById('ed').classList.remove('ed-painting');
+        if (window.Companion) window.Companion.hush();   // der Hinweis zum Malen ist erledigt / the painting hint is done
         const painted = m.strokes.filter((s) => !s.eraser);
-        if (!apply || !painted.length) { draw(); return; }
+        if (!apply || !painted.length) { draw(); if (!planned.size) dropDraft(); return; }
+        const target = page();
 
         // nur den bemalten Ausschnitt speichern
         // save only the painted section
@@ -780,10 +977,18 @@
             status('saving', t('Zeichnung wird gespeichert …'));
             const blob = await new Promise((ok) => out.toBlob(ok, 'image/png'));
             const media = await upload(blob, 'image', 'drawing.png');
-            add({ id: newId(), type: 'image', media: media.id, flip: false, x: x1, y: y1, w, h, r: 0 });
+            add({ id: newId(), type: 'image', media: media.id, flip: false, x: x1, y: y1, w, h, r: 0 }, target);
         } catch (e) {
             status('error', e.message);
-            alert(t('Die Zeichnung konnte nicht gespeichert werden.') + '\n' + e.message);
+            // Zeichnung nicht verwerfen: zurück in den Malmodus, „Fertig“ versucht es erneut
+            // do not discard the drawing: back to paint mode, "Fertig" (done) tries again
+            const i = book.pages.indexOf(target);
+            if (i >= 0 && !painting) {
+                if (i !== nr) showPage(i);
+                startPainting(m.strokes);
+            }
+            if (signedOut) keepDraft();
+            else alert(t('Die Zeichnung konnte nicht gespeichert werden.') + '\n' + e.message);
         }
     }
 
@@ -865,7 +1070,9 @@
                 alert(t('Die Aufnahme konnte nicht gespeichert werden.') + '\n' + e.message);
             }
         });
-        dialog.onclose = cleanUp;
+        // Mikrofon aus, egal wie der Dialog schließt (Knopf, Escape, abgemeldet)
+        // microphone off, no matter how the dialog closes (button, Escape, signed out)
+        dialog.addEventListener('close', cleanUp, { once: true });
         showDialog(box);
     }
 
@@ -874,10 +1081,11 @@
     function showDialog(content) {
         dialogContent.textContent = '';
         dialogContent.appendChild(content);
-        dialog.showModal();
+        if (!dialog.open) dialog.showModal();
     }
-    dialog.addEventListener('close', () => { dialog.onclose = null; });
-    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+    // Tippen neben den Dialog schließt ihn – nicht bei der Aufnahme, sonst wäre sie mit einem Fehltipp weg
+    // Tapping next to the dialog closes it – not while recording, otherwise a slip would lose it
+    dialog.addEventListener('click', (e) => { if (e.target === dialog && !dialogContent.querySelector('.ed-audio, .ed-signed-out')) dialog.close(); });
 
     const RECENT_KEY = 'bdb-sticker-recent';
     function recentStickers() {
@@ -936,7 +1144,7 @@
     function backgroundPicker() {
         const box = document.createElement('div');
         box.innerHTML = '<h2 style="margin-top:0">' + t('Seitenfarbe') + '</h2><div class="ed-colour-grid"></div>'
-            + '<label class="check" style="margin-top:1rem">' + t('Eigene Farbe') + ' <input type="color"></label>'
+            + '<label class="ed-own-colour">' + t('Eigene Farbe') + ' <input type="color"></label>'
             + '<div class="actions"><button class="primary">' + t('Fertig') + '</button></div>';
         const grid = box.querySelector('.ed-colour-grid');
         const setColour = (f) => {
@@ -945,11 +1153,11 @@
             draw();
             changed();
         };
-        BACKGROUNDS.forEach((f) => {
+        BACKGROUNDS.forEach((f, i) => {
             const b = document.createElement('button');
-            b.className = 'ed-colour gross' + (page().background === f ? ' an' : '');
+            b.className = 'ed-colour large' + (page().background === f ? ' on' : '');
             b.style.background = f;
-            b.setAttribute('aria-label', f);
+            b.setAttribute('aria-label', COLOUR_NAMES[f] || t('Farbe') + ' ' + (i + 1));
             b.addEventListener('click', () => { setColour(f); grid.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); });
             grid.appendChild(b);
         });
@@ -969,6 +1177,7 @@
         b.title = title;
         b.setAttribute('aria-label', title);
         if (on) b.classList.add('on');
+        if (on !== undefined) b.setAttribute('aria-pressed', on ? 'true' : 'false');
         // Fokus nicht aus dem Text nehmen, solange getippt wird
         // Do not take the focus away from the text while typing
         b.addEventListener('pointerdown', (e) => e.preventDefault());
@@ -1008,13 +1217,14 @@
     function colourChoice(current, fn, withNone) {
         const list = COLOURS.map((f) => {
             const b = button('', f, () => change((x) => fn(x, f)), current === f);
-            b.className = 'ed-colour' + (current === f ? ' an' : '');
+            b.className = 'ed-colour' + (current === f ? ' on' : '');
             b.style.background = f;
+            b.setAttribute('aria-label', COLOUR_NAMES[f] || f);
             return b;
         });
         if (withNone) {
             const b = button('∅', t('Keine'), () => change((x) => fn(x, '')), !current);
-            b.className = 'ed-colour keine' + (!current ? ' an' : '');
+            b.className = 'ed-colour none' + (!current ? ' on' : '');
             list.unshift(b);
         }
         return list;
@@ -1029,44 +1239,59 @@
         if (!x) {
             // Leiste bleibt stehen, damit die Seite beim Auswählen nicht springt
             // The bar stays in place so the page does not jump when selecting
-            const h = document.createElement('p');
+            const h = document.createElement('div');
             h.className = 'ed-empty-hint';
-            h.textContent = t('Tippe etwas auf der Seite an, um es zu ändern. Zweimal tippen bearbeitet Text.');
+            [['👆', t('Antippen, um etwas zu ändern oder zu verschieben.')], ['Aa', t('Zweimal auf einen Text tippen, um zu schreiben.')]].forEach(([sign, words]) => {
+                const row = document.createElement('span'), i = document.createElement('i'), w = document.createElement('b');
+                if (sign === 'Aa') i.textContent = sign; else BDB.emojiImage(sign, i);
+                w.textContent = words;
+                row.append(i, w);
+                h.appendChild(row);
+            });
             props.appendChild(h);
             return;
         }
 
         if (x.type === 'text') {
+            const named = (g, name) => { g.classList.add(name); return g; };
             const size = document.createElement('span');
             size.className = 'ed-value';
             size.textContent = Math.round(x.size);
-            props.appendChild(group(t('Schriftgröße'),
-                button('A−', t('Kleiner'), () => change((e) => { e.size = Math.max(14, Math.round(e.size / 1.15)); })),
+            props.appendChild(named(group(t('Schriftgröße'),
+                button('A', t('Kleiner'), () => change((e) => { e.size = Math.max(14, Math.round(e.size / 1.15)); })),
                 size,
-                button('A+', t('Größer'), () => change((e) => { e.size = Math.min(300, Math.round(e.size * 1.15)); e.h = Math.max(e.h, e.size * 1.5); }))));
-            props.appendChild(group(t('Textfarbe'), colourChoice(x.color, (e, f) => { e.color = f; })));
+                button('A', t('Größer'), () => change((e) => { e.size = Math.min(300, Math.round(e.size * 1.15)); e.h = Math.max(e.h, e.size * 1.5); }))), 'ed-size'));
+            props.appendChild(named(group(t('Textfarbe'), colourChoice(x.color, (e, f) => { e.color = f; })), 'ed-colours'));
             const fonts = [['rounded', t('Rund')], ['sans', t('Klar')], ['serif', t('Buch')], ['hand', t('Hand')], ['heavy', t('Dick')]];
-            props.appendChild(group(t('Schrift'), fonts.map(([k, n]) => {
-                const b = button(n, n, () => change((e) => { e.font = k; }), x.font === k);
-                b.classList.add('bdb-f-' + k);
+            // jeder Knopf zeigt „Aa“ in seiner Schrift, der Name steht klein darunter / every button shows "Aa" in its font, the name small below
+            props.appendChild(named(group(t('Schrift'), fonts.map(([k, n]) => {
+                const b = button('<b>Aa</b><small></small>', n, () => change((e) => { e.font = k; }), x.font === k);
+                b.lastChild.textContent = n;
+                b.classList.add('ed-font', 'bdb-f-' + k);
                 return b;
-            })));
-            props.appendChild(group(t('Stil'),
-                button('<b>B</b>', t('Fett'), () => change((e) => { e.bold = !e.bold; }), x.bold),
-                button('<i>I</i>', t('Schräg'), () => change((e) => { e.italic = !e.italic; }), x.italic),
-                button('⇤', t('Links'), () => change((e) => { e.align = 'left'; }), x.align === 'left'),
-                button('↔', t('Mitte'), () => change((e) => { e.align = 'center'; }), x.align === 'center'),
-                button('⇥', t('Rechts'), () => change((e) => { e.align = 'right'; }), x.align === 'right')));
-            props.appendChild(group(t('Hinterlegung'), colourChoice(x.bg, (e, f) => { e.bg = f; }, true)));
+            })), 'ed-five'));
+            // ein dickes und ein schräges „A“ statt B und I (Bold, Italic) / a heavy and a slanted "A" instead of B and I
+            const letter = (kind, title, fn, on) => { const b = button('A', title, fn, on); b.classList.add('ed-letter', kind); return b; };
+            props.appendChild(named(group(t('Stil'),
+                letter('bold', t('Fett'), () => change((e) => { e.bold = !e.bold; }), x.bold),
+                letter('italic', t('Schräg'), () => change((e) => { e.italic = !e.italic; }), x.italic),
+                button(icon('left'), t('Links'), () => change((e) => { e.align = 'left'; }), x.align === 'left'),
+                button(icon('center'), t('Mitte'), () => change((e) => { e.align = 'center'; }), x.align === 'center'),
+                button(icon('right'), t('Rechts'), () => change((e) => { e.align = 'right'; }), x.align === 'right')), 'ed-five'));
+            props.appendChild(named(group(t('Hinterlegung'), colourChoice(x.bg, (e, f) => { e.bg = f; }, true)), 'ed-colours'));
         } else if (x.type === 'shape') {
-            props.appendChild(group(t('Farbe'), colourChoice(x.fill, (e, f) => { e.fill = f; })));
+            const colours = group(t('Farbe'), colourChoice(x.fill, (e, f) => { e.fill = f; }));
+            colours.classList.add('ed-colours');
+            props.appendChild(colours);
             props.appendChild(group(t('Form'),
-                button('▬', t('Rechteck'), () => change((e) => { e.shape = 'rectangle'; }), x.shape === 'rectangle'),
-                button('▢', t('Abgerundet'), () => change((e) => { e.shape = 'rounded'; }), x.shape === 'rounded'),
-                button('●', t('Kreis'), () => change((e) => { e.shape = 'circle'; }), x.shape === 'circle')));
+                button(icon('rectangle'), t('Rechteck'), () => change((e) => { e.shape = 'rectangle'; }), x.shape === 'rectangle'),
+                button(icon('rounded'), t('Abgerundet'), () => change((e) => { e.shape = 'rounded'; }), x.shape === 'rounded'),
+                button(icon('circle'), t('Kreis'), () => change((e) => { e.shape = 'circle'; }), x.shape === 'circle')));
         } else if (x.type === 'audio') {
             props.appendChild(group(t('Ton'), symbolButton('🔊', t('Anhören'), () => { const k = nodeOf(x.id); if (k) BDB.playAudio(k, x); })));
-            props.appendChild(group(t('Farbe'), colourChoice(x.color, (e, f) => { e.color = f; })));
+            const colours = group(t('Farbe'), colourChoice(x.color, (e, f) => { e.color = f; }));
+            colours.classList.add('ed-colours');
+            props.appendChild(colours);
         } else if (x.type === 'image') {
             props.appendChild(group(t('Bild'), symbolButton('↔️', t('Spiegeln'), () => change((e) => { e.flip = !e.flip; }), x.flip)));
         }
@@ -1108,7 +1333,7 @@
 
     function duplicate() {
         const x = element(selected);
-        if (!x) return;
+        if (!x || !hasRoom()) return;
         add(Object.assign({}, x, { id: newId(), x: x.x + 30, y: x.y + 30 }));
     }
 
@@ -1141,19 +1366,20 @@
         actions.className = 'ed-page-actions';
         if (R.reorderPages) {
             actions.append(
-                button('◀', t('Seite nach vorne'), () => movePage(-1)),
-                button('▶', t('Seite nach hinten'), () => movePage(1)),
-                button('📑', t('Seite doppeln'), () => newPage(true)),
-                button('🗑', t('Seite löschen'), deletePage));
+                button(icon('pageLeft'), t('Seite nach vorne'), () => movePage(-1)),
+                button(icon('pageRight'), t('Seite nach hinten'), () => movePage(1)),
+                button(icon('pageCopy'), t('Seite doppeln'), () => newPage(true)),
+                button(icon('trash'), t('Seite löschen'), deletePage));
+            actions.lastChild.classList.add('ed-page-delete');
         } else {
             actions.classList.add('duplicate-only');
-            actions.append(button('📑', t('Seite doppeln'), () => newPage(true)));
+            actions.append(button(icon('pageCopy'), t('Seite doppeln'), () => newPage(true)));
         }
         pageBar.appendChild(actions);
 
         book.pages.forEach((s, i) => {
             const b = document.createElement('button');
-            b.className = 'ed-mini' + (i === nr ? ' an' : '');
+            b.className = 'ed-mini' + (i === nr ? ' on' : '');
             b.dataset.page = s.id;
             b.innerHTML = '<span class="ed-mini-image"></span><span class="ed-mini-nr">' + (i + 1) + '</span>';
             b.setAttribute('aria-label', t('Seite :n', { n: i + 1 }));
@@ -1163,7 +1389,7 @@
         });
         const plus = document.createElement('button');
         plus.className = 'ed-mini ed-plus';
-        plus.innerHTML = '<span>＋</span><span class="ed-mini-nr">' + t('Neue Seite') + '</span>';
+        plus.innerHTML = icon('plus') + '<span class="ed-mini-nr">' + t('Neue Seite') + '</span>';
         plus.title = t('Neue Seite');
         plus.addEventListener('click', () => newPage(false));
         pageBar.appendChild(plus);
@@ -1239,20 +1465,26 @@
 
     // ---- Buch-Einstellungen / Book settings --------------------------------------
 
-    let titleTimer;
-    $('ed-title').addEventListener('input', (e) => {
+    function scheduleTitle() {
         clearTimeout(titleTimer);
-        titleTimer = setTimeout(() => changeBook({ title: e.target.value }).catch(() => {}), 600);
-    });
+        titleTimer = setTimeout(() => saveTitle(), 600);
+    }
+    $('ed-title').addEventListener('input', scheduleTitle);
+    // Feld verlassen (auch per Link „Lesen“ oder „Bibliothek“): sofort speichern
+    // leaving the field (also via the link “Lesen” or “Bibliothek”): save at once
+    $('ed-title').addEventListener('change', () => saveTitle(true));
     $('ed-title').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 
-    async function changeBook(data) {
+    async function changeBook(data, keepalive) {
         try {
             status('saving');
-            const r = await request(E.urls.book, 'PATCH', data);
+            const r = await request(E.urls.book, 'PATCH', data, keepalive);
             if (r && r.book) {
                 book.sharing = r.book.sharing;
-                if (data.title !== undefined) document.title = r.book.title + ' · BilDaBooky';
+                if (data.title !== undefined) {
+                    savedTitle = r.book.title;
+                    document.title = r.book.title + ' · BilDaBooky';
+                }
             }
             status('ok');
         } catch (e) {
@@ -1299,11 +1531,13 @@
     const subjectSelect = $('ed-subject');
     if (subjectSelect) subjectSelect.addEventListener('change', () => changeBook({ subject_id: subjectSelect.value ? +subjectSelect.value : null }).catch(() => {}));
     const classSelect = $('ed-class');
-    if (classSelect) classSelect.addEventListener('change', () => changeBook({ school_class_id: classSelect.value ? +classSelect.value : null }));
+    if (classSelect) classSelect.addEventListener('change', () => changeBook({ school_class_id: classSelect.value ? +classSelect.value : null }).catch(() => {}));
 
     // Rückgabe durch die Lehrkraft: Hinweis oben, je Rückgabe einmal wegklickbar
     // Given back by the teacher: notice at the top, can be dismissed once per give-back
     const returned = $('ed-returned');
+    // danach ist mehr Platz für die Seite / afterwards there is more room for the page
+    const removeReturned = () => { returned.remove(); window.dispatchEvent(new Event('resize')); };
     if (returned) {
         const storeKey = 'bdb-returned-' + returned.dataset.key;
         let dismissed = false;
@@ -1311,7 +1545,7 @@
         if (dismissed) returned.remove();
         else returned.querySelector('.ed-returned-close').addEventListener('click', () => {
             try { localStorage.setItem(storeKey, '1'); } catch (e) { /* egal / ignore */ }
-            returned.remove();
+            removeReturned();
         });
     }
 
@@ -1342,7 +1576,7 @@
                 const r = await request(E.urls.submit, 'POST', { done: !at });
                 submitButton.dataset.submitted = r.submitted || '';
                 showSubmit();
-                if (r.submitted) { companion('submitted'); if (returned) returned.remove(); }
+                if (r.submitted) { companion('submitted'); if (returned) removeReturned(); }
             } catch (e) { alert(e.message); }
         });
     }
@@ -1353,11 +1587,12 @@
         const b = e.target.closest('[data-tool]');
         if (!b || painting) return;
         if (editing) finishText();
+        if (b.dataset.tool !== 'background' && !hasRoom()) return;
         ({
             text: newText,
             photo: () => $('ed-file-photo').click(),
             camera: () => $('ed-file-camera').click(),
-            paint: startPainting,
+            paint: () => startPainting(),
             audio: recordAudio,
             sticker: stickerPicker,
             shape: newShape,
@@ -1452,12 +1687,6 @@
         explain(t('Anhören'), t('Die Aufnahme abspielen. Oder den Lautsprecher nochmal antippen.'));
         explain(t('Spiegeln'), t('Das Bild seitenverkehrt zeigen.'));
         explain(t('Löschen'), t('Nimmt das ausgewählte Teil von der Seite.'), 'Entf');
-        const COLOUR_NAMES = {
-            '#26324a': t('Dunkelblau'), '#ffffff': t('Weiß'), '#e63946': t('Rot'), '#ff7a3d': t('Orange'), '#ffd166': t('Gelb'),
-            '#2a9d8f': t('Türkis'), '#3d7bff': t('Blau'), '#8e5cf7': t('Lila'), '#ff6fb5': t('Rosa'), '#7a4b2a': t('Braun'),
-            '#8d99ae': t('Grau'), '#000000': t('Schwarz'),
-        };
-
         const bubble = document.createElement('div');
         bubble.className = 'ed-tip';
         bubble.setAttribute('role', 'tooltip');
@@ -1531,7 +1760,7 @@
             bubble.classList.toggle('large', !MOUSE);
             const r = el.getBoundingClientRect();
             const b = bubble.getBoundingClientRect();
-            const right = el.closest('.ed-tools') && window.innerWidth > 760;
+            const right = el.closest('.ed-tools') && window.innerWidth > 900;
             let x, y;
             if (right) {
                 x = r.right + 10; y = r.top + r.height / 2 - b.height / 2;
@@ -1681,4 +1910,5 @@
     drawPageBar();
     draw();
     status('ok');
+    restoreDraft();
 })();

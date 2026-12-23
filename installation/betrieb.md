@@ -30,20 +30,84 @@ docker exec bildabooky cat /data/.app_key
 
 ## Updates
 
-Es gibt bewusst keine `composer.lock`: Jeder Neubau holt die aktuellen
-Fassungen innerhalb der in `composer.json` erlaubten Spannen.
-
-**Docker:**
-
 ```bash
 cd bildabooky
-git pull                     # bzw. neues ZIP entpacken, eigene docker-compose.yml behalten
-docker compose up -d --build
+docker compose pull
+docker compose up -d
+docker compose logs -f app
 ```
 
-**Synology Container Manager:** Projekt stoppen → neue Dateien über die
-alten entpacken (eure `docker-compose.yml` vorher sichern und danach
-zurückkopieren) → Projekt → **Aktion → Bereinigen und neu erstellen**.
+`pull` lädt das neueste Image, `up -d` startet beide Container damit neu. Die
+eigene `docker-compose.yml` bleibt dabei unverändert. Auf der Synology geht es
+auch im Container Manager: [synology.md](synology.md#update).
+
+Vorher im [CHANGELOG](../CHANGELOG.md) nachsehen, ob unter **Geändert** etwas zu
+tun ist, z. B. eine neue Einstellung.
+
+**Wann es etwas Neues gibt:** GitHub baut das Image bei jeder neuen Version und
+zusätzlich jeden Montag. Der Neubau am Montag ändert am Programm nichts, er bringt
+die aktuellen Patches für PHP, Debian und die PHP-Pakete. Ein Update lohnt sich
+deshalb auch ohne neue Versionsnummer, am besten einmal im Monat. Von wann das
+laufende Image ist, zeigt die Build-Nummer unter **Hilfe**.
+
+### Umstieg von einer selbst gebauten Installation
+
+Bis Version 26112001 hat jede Installation das Image selbst gebaut. Seitdem lädt
+die `docker-compose.yml` das fertige Image. Der Umstieg ist einmal nötig und
+dauert wenige Minuten. **Daten, Konten und Einstellungen bleiben erhalten:** Sie
+liegen in den Volumes `bildabooky_app-data` usw., und deren Namen hängen am Namen des
+Projektordners. Deshalb im selben Ordner bleiben.
+
+1. **Sicherung anlegen**, wie unter [Sicherung](#sicherung) beschrieben.
+2. **Eigene Compose-Datei aufheben:**
+
+   ```bash
+   cd bildabooky
+   cp docker-compose.yml docker-compose.alt.yml
+   ```
+
+3. **Neue Datei holen.** Sie überschreibt die bisherige:
+
+   ```bash
+   curl -fLo docker-compose.yml https://raw.githubusercontent.com/steffenmai-maidigital/bildabooky/main/docker-compose.yml
+   ```
+
+   Wer mit `git clone` installiert hat, nimmt stattdessen diese Befehle. Ohne den
+   ersten bricht `git pull` ab, weil die Datei geändert ist:
+
+   ```bash
+   git checkout docker-compose.yml
+   git pull
+   ```
+
+4. **Eigene Werte übertragen.** Die Unterschiede zeigt
+   `diff docker-compose.alt.yml docker-compose.yml`. Meist sind es Port, `APP_URL`,
+   `SCHOOL_NAME`, `TRUSTED_PROXIES` und die `LDAP_…`-Zeilen. Steht in der alten Datei ein
+   `APP_KEY`, muss er mit: Ohne ihn sind Zwei-Faktor-Geheimnisse und Anmeldekarten
+   nicht mehr lesbar. **Nicht** übertragen: `image: bildabooky:latest` und `build: .`.
+5. **Starten:**
+
+   ```bash
+   docker compose pull
+   docker compose up -d
+   ```
+
+   Docker ersetzt die beiden Container und benutzt die vorhandenen Volumes weiter.
+6. **Prüfen:** anmelden und unter **Hilfe** die Version ansehen. Verlangt BilDaBooky
+   ein neues Startpasswort und ist leer, heißt das Projekt anders als vorher:
+   [leere Installation nach dem Umstieg](#leere-installation-nach-dem-umstieg).
+7. **Aufräumen**, wenn alles läuft: `docker image rm bildabooky:latest` löscht das selbst
+   gebaute Image. `docker-compose.alt.yml` kann Passwörter enthalten, also ebenfalls
+   löschen. Vom Projektordner werden nur noch `docker-compose.yml` und `backups`
+   gebraucht.
+
+**Im Container Manager der Synology:** Projekt stoppen, die alte
+`docker-compose.yml` in der File Station umbenennen, die neue hochladen und die
+Werte übertragen. Dann **Aktion → Bereinigen** und **Aktion → Erstellen**. Der
+Projektname bleibt derselbe.
+
+Wer beim eigenen Bau bleiben möchte, z. B. wegen eigener Änderungen:
+[docker.md](docker.md#selbst-bauen).
 
 ### Was beim Start passiert
 
@@ -51,7 +115,7 @@ Der App-Container führt bei jedem Start `php artisan app:upgrade` aus:
 
 | Schritt | Wirkung |
 |---|---|
-| Versionsabgleich | Die Version in der Datenbank wird mit der Version des Abbilds verglichen. Ist die Datenbank neuer (**Downgrade**), startet der Container nicht – es wird nichts verändert. |
+| Versionsabgleich | Die Version in der Datenbank wird mit der Version des Images verglichen. Ist die Datenbank neuer (**Downgrade**), startet der Container nicht – es wird nichts verändert. |
 | Sicherung | Vor jeder Änderung landet eine Kopie der Datenbank in `/data/backups/` (die 10 neuesten bleiben). |
 | Migrationen | Neue Tabellen und Spalten werden angelegt. |
 | Vermerk | Unter **Hilfe → System** stehen danach die neue Version und Build-Nummer. |
@@ -60,42 +124,50 @@ Der App-Container führt bei jedem Start `php artisan app:upgrade` aus:
 
 | Ab Version | Was zu tun ist |
 |---|---|
+| nach 26112001 | **Fertiges Image statt eigenem Bau:** einmal [umsteigen](#umstieg-von-einer-selbst-gebauten-installation). |
+| nach 26112001 | Lief die Datenbank einmal im Demo-Modus, gelten die Demo-Passwörter nicht mehr, und die Demo-Lehrkräfte sind gesperrt. |
 | nach 26101802 | **Schulverzeichnis:** Die Gruppe der Lehrkräfte ist jetzt Pflicht. War sie leer, unter **Einstellungen → 9** eintragen. Bis dahin melden sich mit dem Schulkonto nur Mitglieder der Admin-Gruppe an. Eigene Konten sind nicht betroffen. |
+| nach 26101802 | **Alte Protokolle löschen:** Sie können Teile von Passwörtern aus dem Verzeichnis enthalten. Befehl unter [Fehlersuche](#fehlersuche). |
 
 ### Versionen
 
-Versionsnummern folgen dem Schema **JJMMTTNN** (Datum plus laufende Nummer
-des Tages, z. B. `26101101`). Jeder Bau heißt `bildabooky:latest`; veröffentlichte
-Versionen tragen zusätzlich ihre Nummer.
-Welche Abbilder vorhanden sind:
+Versionsnummern folgen dem Schema **JJMMTTNN**: Datum plus laufende Nummer des
+Tages (`26112001` = erste Version am 20.11.2026). Auf ghcr.io gibt es jedes Image
+unter seiner Nummer; `latest` ist immer die neueste Version.
+
+Wer selbst bestimmen will, wann eine neue Version kommt, trägt bei **beiden**
+Diensten die Nummer statt `latest` ein, z. B. `ghcr.io/steffenmai-maidigital/bildabooky:26112001`.
+Die Patches vom Montag gibt es nur für die neueste Version, unter `latest` und
+unter ihrer Nummer.
+
+Welche Images auf dem Rechner liegen, zeigt:
 
 ```bash
-docker image ls bildabooky
+docker image ls ghcr.io/steffenmai-maidigital/bildabooky
 ```
 
 ### Zurück zu einer älteren Version
 
-Weil BilDaBooky kein Downgrade zulässt, braucht der Rückweg auch die
-Datenbank von vor dem Update. Medien und Schlüssel bleiben unverändert.
+Weil BilDaBooky kein Downgrade zulässt, braucht der Rückweg auch die Datenbank von
+vor dem Update. Medien und Schlüssel bleiben unverändert.
 
 1. Container stoppen: `docker compose down`
-2. Die Datenbank-Sicherung von vor dem Update suchen und zurückspielen:
+2. Die Sicherung von vor dem Update suchen und zurückspielen. Ihr Name nennt die
+   alte Version und den Zeitpunkt, z. B. `backup_v26112001_…`:
 
    ```bash
-   docker run --rm -v bildabooky_app-data:/data alpine ls -1 /data/backups
+   docker run --rm -v bildabooky_app-data:/data alpine ls -1t /data/backups
    docker run --rm -v bildabooky_app-data:/data alpine sh -c \
      'cp /data/backups/DATEI.sqlite /data/bildabooky.sqlite && rm -f /data/bildabooky.sqlite-wal /data/bildabooky.sqlite-shm'
    ```
 
-3. In der `docker-compose.yml` bei **beiden** Diensten die Zeile
-   `build: .` auskommentieren (`# build: .`) und bei `image:` die alte
-   Nummer eintragen, z. B. `image: bildabooky:26101101`. Ohne das
-   Auskommentieren würde der nächste Start wieder die neue Fassung bauen.
-4. `docker compose up -d` bzw. im Container Manager das Projekt neu
-   erstellen.
+3. In der `docker-compose.yml` bei **beiden** Diensten statt `latest` die alte
+   Nummer eintragen, z. B. `image: ghcr.io/steffenmai-maidigital/bildabooky:26112001`.
+4. `docker compose up -d`. Fehlt das alte Image auf dem Rechner, lädt Docker es
+   von ghcr.io.
 
-Deshalb alte Abbilder nicht vorschnell aufräumen
-(`docker image prune -a` löscht sie).
+Was seit dem Update eingegeben wurde, fehlt danach. Ältere Versionen bekommen
+keine Patches mehr; der Rückweg ist nur eine Zwischenlösung.
 
 ## Sicherung
 
@@ -134,7 +206,7 @@ der Sicherung ersetzen.
 cd bildabooky
 docker compose stop
 
-docker run --rm -v bildabooky_app-data:/data -v "$PWD/backups:/backups:ro" alpine sh -c "
+sudo docker run --rm -v bildabooky_app-data:/data -v "$PWD/backups:/backups:ro" alpine sh -c "
   set -e; mkdir /tmp/r && cd /tmp/r && unzip -q /backups/DATEI.zip
   rm -f /data/bildabooky.sqlite /data/bildabooky.sqlite-wal /data/bildabooky.sqlite-shm
   cp bildabooky.sqlite /data/ && rm -rf /data/medien && cp -r medien /data/medien
@@ -163,6 +235,25 @@ einrichten, und Anmeldekarten brauchen ein neues Passwort.
 **Umzug auf einen anderen Server:** Dort BilDaBooky wie in der
 Installationsanleitung einrichten und einmal starten, dann die
 Wiederherstellung wie oben ausführen.
+
+## Testsystem
+
+Ein Testsystem ist eine zweite, getrennte Instanz zum Ausprobieren von
+Updates und für Schulungen:
+
+1. Einen Ordner `bildabooky-test` mit einem leeren Ordner `backups` anlegen und die
+   `docker-compose.yml` hineinkopieren. Der andere Ordnername sorgt für eigene
+   Volumes.
+2. In der Kopie ändern: `container_name` auf `bildabooky-test` bzw.
+   `bildabooky-test-scheduler`, den Port auf `"7291:80"`, `TEST_MODE: "true"` und
+   `APP_URL` passend.
+3. Im Ordner `bildabooky-test` `docker compose up -d` ausführen (Synology: eigenes
+   Projekt `bildabooky-test`).
+
+Das Testsystem zeigt oben das Banner **TESTSYSTEM**.
+
+Tipp: In der Produktion eine feste Versionsnummer eintragen, im Testsystem
+`latest`. So läuft jede neue Version zuerst im Testsystem.
 
 ## Notfälle
 
@@ -208,6 +299,36 @@ docker exec bildabooky php artisan bildabooky:clear-domain
   **Projekt → Protokoll**.
 - Für eine genaue Fehlermeldung im Browser kurz `APP_DEBUG: "true"`
   setzen, neu erstellen und danach **unbedingt** wieder auf `"false"`.
+- Alte Protokolle löschen:
+
+  ```bash
+  docker exec bildabooky sh -c 'rm -f storage/logs/laravel*.log'
+  ```
+
+  Das ist einmal nach dem Update von 26101802 oder älter ratsam. Bis dahin konnte
+  der Anfang eines Verzeichnis-Passworts im Protokoll stehen, wenn das Verzeichnis
+  bei der Anmeldung nicht erreichbar war. Kopien des Volumes
+  `bildabooky_app-storage` ebenfalls löschen.
+
+### Leere Installation nach dem Umstieg
+
+Die Daten sind nicht weg, BilDaBooky benutzt nur andere Volumes. Der Projektname
+kommt vom Ordnernamen; er war vorher ein anderer, z. B. `bildabooky-main`. Den alten
+Namen zeigt:
+
+```bash
+docker volume ls | grep app-data
+```
+
+Mit dem Teil vor `_app-data` als Projektnamen neu starten:
+
+```bash
+docker compose down
+docker compose -p bildabooky-main up -d
+```
+
+Damit das so bleibt, in der `docker-compose.yml` vor `services:` die Zeile
+`name: bildabooky-main` ergänzen. Danach genügt wieder `docker compose up -d`.
 
 ### Alles zurücksetzen
 

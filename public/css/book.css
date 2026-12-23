@@ -25,9 +25,14 @@
 @keyframes bdb-wave { 50% { opacity: .2; } }
 @keyframes bdb-pulse { 50% { transform: scale(1.08); } }
 
-/* Schriften: nur Systemschriften, nichts wird nachgeladen / Fonts: system fonts only, nothing is loaded */
-.bdb-f-sans    { font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
-.bdb-f-rounded { font-family: "Chalkboard SE", "Comic Sans MS", "Comic Neue", "Marker Felt", "Avenir Next Rounded", system-ui, sans-serif; }
-.bdb-f-serif   { font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; }
-.bdb-f-hand    { font-family: "Bradley Hand", "Segoe Print", "Noteworthy", "Comic Sans MS", cursive; }
-.bdb-f-heavy   { font-family: "Arial Rounded MT Bold", "Arial Black", Impact, system-ui, sans-serif; font-weight: 900; }
+/* Schriften: mitgeliefert (fonts.css), auf jedem Gerät dieselben; dahinter die früheren
+   Geräteschriften für Zeichen außerhalb des Teilsatzes. Breite und Grundlinie folgen den
+   früheren iPad-Schriften, damit vorhandene Bücher nicht anders umbrechen.
+   Fonts: bundled (fonts.css), the same on every device; followed by the former device fonts
+   for characters outside the subset. Width and baseline follow the former iPad fonts so
+   that existing books keep their line breaks. */
+.bdb-f-sans    { font-family: "BDB Sans", "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+.bdb-f-rounded { font-family: "BDB Rounded", "Chalkboard SE", "Comic Sans MS", system-ui, sans-serif; }
+.bdb-f-serif   { font-family: "BDB Serif", Georgia, "Times New Roman", serif; }
+.bdb-f-hand    { font-family: "BDB Hand", "Bradley Hand", "Segoe Print", cursive; }
+.bdb-f-heavy   { font-family: "BDB Heavy", "Arial Rounded MT Bold", "Arial Black", sans-serif; font-weight: 900; }

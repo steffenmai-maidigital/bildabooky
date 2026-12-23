@@ -289,21 +289,22 @@ class Book extends Model
         ];
     }
 
+    /**
+     * Eigene Bücher von Lehrkräften und Admins (wie isTeachersOwn()): für die Liste der Admins
+     *
+     * Own books of teachers and admins (like isTeachersOwn()): for the admins' list
+     */
+    public function scopeTeachersOwn(Builder $query): Builder
+    {
+        return $query->where('kind', self::KIND_OWN)->whereHas('owner', fn ($q) => $q->where('role', '!=', User::PUPIL));
+    }
+
     public function deleteWithMedia(): void
     {
         Storage::disk('media')->deleteDirectory((string) $this->id);
         $this->delete();
     }
 
-    /**
-     * Vollständige Kopie inkl. Mediendateien (neue IDs). $asVersion: die Kopie
-     * ist die Version eines Kindes aus einer Vorlage (gleicher Titel, für die
-     * Lehrkraft sichtbar).
-     *
-     * Full copy incl. media files (new IDs). $asVersion: the copy
-     * is a child's version from a template (same title, visible to the
-     * teacher).
-     */
     /**
      * IDs der Medien, die auf einer Seite des Buchs stehen (als Schlüssel). Ein
      * Foto, das aus einer Seite entfernt wurde, bleibt zwar gespeichert, gehört
@@ -323,6 +324,15 @@ class Book extends Model
         return $ids;
     }
 
+    /**
+     * Vollständige Kopie inkl. Mediendateien (neue IDs). $asVersion: die Kopie
+     * ist die Version eines Kindes aus einer Vorlage (gleicher Titel, für die
+     * Lehrkraft sichtbar).
+     *
+     * Full copy incl. media files (new IDs). $asVersion: the copy
+     * is a child's version from a template (same title, visible to the
+     * teacher).
+     */
     public function duplicateFor(User $user, bool $asVersion = false): Book
     {
         $used = $this->usedMediaIds();

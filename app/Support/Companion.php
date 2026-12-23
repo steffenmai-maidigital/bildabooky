@@ -56,13 +56,13 @@ class Companion
             __('BilDaBooky ist freie Software. Jede Schule darf es kostenlos nutzen.'),
             __('Bücher, Fotos und Tonaufnahmen liegen auf dem Server eurer Schule. BilDaBooky schickt nichts an fremde Dienste.'),
             __('Der Quellcode ist offen. Jeder kann nachlesen, was mit den Daten passiert.'),
-            __('BilDaBooky zeigt keine Werbung und kostet keine Lizenzgebühr.'),
+            __('BilDaBooky zeigt keine Werbung.'),
             __('Die Lizenz heißt AGPL. Schulen dürfen BilDaBooky ändern und weitergeben.'),
             __('BilDaBooky läuft auf dem Server eurer Schule. Kein Anbieter kann es abschalten.'),
             __('Fotos werden schon im Browser verkleinert. Dabei fallen Standortdaten weg.'),
             __('BilDaBooky gibt es auf Deutsch, Englisch, Französisch und Spanisch.'),
             __('Benutzername und Passwort bekommst du von deiner Lehrkraft.'),
-            __('Passwort vergessen? Deine Lehrkraft gibt dir ein neues.'),
+            __('Passwort vergessen? Deine Lehrkraft oder der Admin eurer Schule gibt dir ein neues.'),
             self::about(),
         ], self::errorLine(), null, $source ? ['text' => __('Zum Quellcode'), 'url' => $source] : null);
     }
@@ -83,7 +83,7 @@ class Companion
         $reply = self::errorLine() ?? ($praised ? self::praise($book !== null) : null);
 
         if ($book && $mode === 'reading') {
-            return self::package('reading', $book, __('Blättere mit ›, mit den Pfeiltasten oder wisch zur Seite.'), self::readingTips($user, $book), $reply, [
+            return self::package('reading', $book, __('Blättere mit ›, mit den Pfeiltasten oder durch Wischen.'), self::readingTips($user, $book), $reply, [
                 'page_audio' => __('Auf dieser Seite gibt es etwas zu hören. Tippe auf den runden Lautsprecher-Knopf.'),
                 'end'        => __('Das war die letzte Seite. Mit ‹ blätterst du zurück.'),
             ]);
@@ -92,12 +92,12 @@ class Companion
             return self::package('editor', $book, self::editorStart($user, $book), self::editorTips(), $reply, [
                 'select_text'    => __('Tippe den Text nochmal an, dann schreibst du. Größe, Farbe und Schrift wählst du in der Leiste.'),
                 'select_image'   => __('Mit dem runden Griff unten rechts änderst du die Größe, mit ↻ drehst du das Bild.'),
-                'select_sticker' => __('Sticker kannst du größer machen, drehen und doppeln.'),
+                'select_sticker' => __('Sticker kannst du größer machen, drehen und mit „Doppeln“ kopieren.'),
                 'select_shape'   => __('Mit „Ganz nach hinten“ legst du die Form hinter einen Text.'),
                 'select_audio'   => __('Tippe nochmal auf den Lautsprecher, dann hörst du die Aufnahme.'),
                 'new_text'       => __('Jetzt kannst du schreiben. Bist du fertig, tippe daneben.'),
-                'paint'          => __('Unten wählst du Farbe und Dicke. Mit 🧽 radierst du, mit ✓ Fertig kommt das Bild ins Buch.'),
-                'photo'          => __('Das Foto ist drin. Mit dem runden Griff machst du es größer oder kleiner.'),
+                'paint'          => __('Unten wählst du Farbe und Dicke. Mit 🧽 radierst du, mit „✓ Fertig“ kommt das Bild ins Buch.'),
+                'photo'          => __('Das Foto ist im Buch. Mit dem runden Griff machst du es größer oder kleiner.'),
                 'audio_done'     => __('Aufgenommen. Tippe auf den Lautsprecher, dann hörst du dich.'),
                 'new_page'       => __('Neue Seite. Unten wechselst du zwischen den Seiten.'),
                 'undo'           => __('Rückgängig gemacht.'),
@@ -183,12 +183,12 @@ class Companion
         }
 
         return match ($route) {
-            'users.index'      => __('Hast du eine Anmeldekarte hinterlegt, druckst du sie hier neu: Klasse wählen, „Filtern“, dann „Karten der Klasse“.'),
+            'users.index'      => __('Kinder mit 🪪 haben eine Anmeldekarte. Du druckst sie hier neu: Klasse wählen, „Filtern“, dann „Karten der Klasse“.'),
             'classes.index'    => $user->teaches() ? __('Bei deinen Klassen führt „Bücher“ direkt zu den Büchern der Klasse.') : null,
             'classes.sessions' => __('Die Kinder geben den Sitzungscode nach ihrem Passwort ein. Jede Lehrkraft der Klasse kann die Sitzung verlängern oder beenden.'),
             'books.versions'   => __('Mit „Zurückgeben“ schickst du einem Kind sein Buch mit einer Nachricht zurück.'),
             'books.log'        => __('Hier steht, wer wann was an diesem Buch geändert hat. Das sehen nur Lehrkräfte und Admins.'),
-            'settings'         => __('Die Farbvorschau zeigt sofort, wie eure Farben aussehen.'),
+            'settings'         => __('Unter „Farben“ zeigt die Vorschau sofort, wie eure Farben aussehen.'),
             'account'          => match (true) {
                 $user->isPupil()                                   => __('Dein Passwort kennst nur du. Gib es niemandem weiter.'),
                 $user->hasTwoFactor()                              => __('Die Zwei-Faktor-Anmeldung ist eingeschaltet. Bewahre die Wiederherstellungscodes sicher auf.'),
@@ -205,10 +205,10 @@ class Companion
     {
         if ($user->isPupil()) {
             return [
-                __('Tippe einen Text zweimal an, dann kannst du ihn ändern.'),
-                __('Mit dem runden Griff unten rechts machst du ein Teil größer oder kleiner.'),
-                __('Mit ↻ über einem Teil drehst du es.'),
-                __('Unter „Ton“ nimmst du deine Stimme auf. Im Buch kann man sie dann anhören.'),
+                __('Im Buch tippst du einen Text zweimal an, dann kannst du ihn ändern.'),
+                __('Im Buch machst du ein Teil mit dem runden Griff unten rechts größer oder kleiner.'),
+                __('Im Buch drehst du ein Teil mit ↻ darüber.'),
+                __('Unter „Ton“ nimmst du deine Stimme auf. Wer das Buch liest, kann sie anhören.'),
                 __('Mit „Kamera“ machst du direkt ein Foto für dein Buch.'),
                 __('Mit „Seite“ gibst du deiner Seite eine Farbe.'),
                 __('Unter deinem Buch tippst du bei „Teilen“ auf „Klasse“. Dann kann deine Klasse es lesen.'),
@@ -248,7 +248,7 @@ class Companion
             $book->isVersion() && $book->user_id == $user->id && $book->isReturned() => __('Deine Lehrkraft hat dein Buch zurückgegeben. Oben steht der Hinweis dazu.'),
             $book->isVersion() && $book->user_id == $user->id                        => __('Das ist deine eigene Version. Bist du fertig, tippe oben auf „Abgeben“.'),
             $book->isTemplate()                                                      => __('Du bearbeitest eine Vorlage. Kinder, die schon angefangen haben, behalten ihre Version.'),
-            $book->user_id != $user->id                                              => __('Du hilfst bei :name. Deine Änderungen stehen im Änderungsprotokoll.', ['name' => $book->owner?->first_name]),
+            $book->user_id != $user->id                                              => __('Das ist das Buch von :name. Was du änderst, steht im Änderungsprotokoll.', ['name' => $book->owner?->first_name]),
             default                                                                  => __('In der Werkzeugleiste findest du alles für dein Buch: Text, Foto, Kamera, Malen, Ton, Sticker, Form und Seite.'),
         };
     }
@@ -260,7 +260,7 @@ class Companion
             __('Tippe einen Text zweimal an, dann kannst du ihn ändern.'),
             __('Mit dem runden Griff unten rechts machst du ein Teil größer oder kleiner.'),
             __('Mit ↻ über einem Teil drehst du es.'),
-            __('Unter „Ton“ nimmst du deine Stimme auf. Im Buch kann man sie dann anhören.'),
+            __('Unter „Ton“ nimmst du deine Stimme auf. Wer das Buch liest, kann sie anhören.'),
             __('Mit „Kamera“ machst du direkt ein Foto für dein Buch.'),
             __('Mit „Seite“ gibst du deiner Seite eine Farbe.'),
             __('Vertippt? Oben mit ↶ machst du den letzten Schritt rückgängig.'),
@@ -313,10 +313,14 @@ class Companion
 
     /**
      * Ein Satz zu einer zurückgegebenen Fehlermeldung. Auf Anmelde-, Konto-,
-     * Passwort- und Zwei-Faktor-Seiten der ernste Satz.
+     * Passwort- und Zwei-Faktor-Seiten der ernste Satz. Ist das Konto gesperrt
+     * oder macht es nach zu vielen Versuchen Pause, hilft „Prüf deine Angaben“
+     * nicht: Dann sagt sie, wer weiterhilft (session 'sign_in_problem').
      *
      * One line about a returned error message. On sign-in, account, password
-     * and two-factor pages the serious line.
+     * and two-factor pages the serious line. If the account is locked or paused
+     * after too many attempts, "check your details" does not help: then she says
+     * who can (session 'sign_in_problem').
      */
     private static function errorLine(): ?string
     {
@@ -324,8 +328,21 @@ class Companion
         if (! $errors || ! $errors->any()) {
             return null;
         }
+        // Abgewiesene Anmeldung: Der Hinweis zur Klasse steht schon im Formular, ihre Blase läge darüber
+        // Refused sign-in: the note about the class is already in the form, her bubble would cover it
+        if (session('ask_teacher')) {
+            return null;
+        }
+        $problem = match (session('sign_in_problem')) {
+            'locked' => __('Dein Konto ist gesperrt. Der Admin eurer Schule kann es wieder freigeben.'),
+            'paused' => __('Warte einen Moment und versuch es dann noch einmal.'),
+            default  => null,
+        };
+        if ($problem !== null) {
+            return $problem;
+        }
         if (request()->routeIs('login', 'login.*', 'account', 'account.*', 'users.password', 'users.2fa')) {
-            return __('Das hat nicht gepasst. Prüf deine Angaben und versuch es noch einmal.');
+            return __('Etwas stimmt nicht. Prüf deine Angaben und versuch es noch einmal.');
         }
 
         return __('Das hat nicht geklappt. Oben steht, was fehlt.');

@@ -6,6 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     @hasSection('reload')<meta http-equiv="refresh" content="@yield('reload')">@endif
     <title>@yield('title') · BilDaBooky</title>
+    <link rel="stylesheet" href="{{ asset('css/fonts.css') }}?v={{ config('version.build') }}">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ config('version.build') }}">
     <meta name="symbol-base" content="{{ rtrim(asset(''), '/') }}">
     <script src="{{ asset('js/symbols.js') }}?v={{ config('version.build') }}" defer></script>
@@ -33,8 +34,8 @@
 <body>
 <main>
     <div class="panel error-page">
-        <img class="error-logo" src="{{ $logo }}" alt="" width="72" height="72">
-        <div class="error-symbol" aria-hidden="true">@yield('symbol')</div>
+        <img class="error-logo" src="{{ $logo }}" alt="" width="40" height="40">
+        <div class="error-shelf board" aria-hidden="true"><div class="error-symbol book-look">@yield('symbol')</div></div>
         <p class="error-code">{{ __('Fehler') }} {{ $code }}</p>
         <h1>@yield('title')</h1>
         <p class="error-text">@yield('text')</p>
@@ -56,7 +57,7 @@
             @else
                 <a class="btn primary" href="{{ url('/') }}">📚 {{ __('Zur Bibliothek') }}</a>
             @endif
-            <a class="btn secondary" href="javascript:history.back()">‹ {{ __('Zurück') }}</a>
+            <a class="btn secondary" href="javascript:history.back()">@include('partials.icon', ['name' => 'back']) {{ __('Zurück') }}</a>
             @if($signedIn && Route::has('help') && $code < 500)
                 <a class="btn secondary" href="{{ route('help') }}">📘 {{ __('Hilfe') }}</a>
             @endif

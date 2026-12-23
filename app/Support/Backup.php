@@ -28,6 +28,9 @@ class Backup
      */
     public static function create(string $targetDir, ?string $suffix = null, bool $withKey = true): string
     {
+        // Große Medienordner brauchen auf kleinen Servern länger als das Zeitlimit einer Anfrage
+        // Large media folders take longer than a request's time limit on small servers
+        @set_time_limit(0);
         @mkdir($targetDir, 0775, true);
         $stamp = now()->format('Y-m-d_His');
         $zipPath = rtrim($targetDir, '/') . "/bildabooky_$stamp" . ($suffix ? "_$suffix" : '') . '.zip';
@@ -60,11 +63,22 @@ class Backup
             $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS));
             foreach ($it as $file) {
                 if ($file->isFile()) {
-                    $zip->addFile($file->getPathname(), $name . '/' . substr($file->getPathname(), strlen($folder) + 1));
+                    $entry = $name . '/' . substr($file->getPathname(), strlen($folder) + 1);
+                    $zip->addFile($file->getPathname(), $entry);
+                    // Fotos und Töne sind schon komprimiert: nur ablegen, das spart viel Rechenzeit
+                    // Photos and sounds are already compressed: just store them, that saves a lot of CPU time
+                    $zip->setCompressionName($entry, ZipArchive::CM_STORE);
                 }
             }
         }
-        $zip->close();
+        // Erst close() schreibt die Datei. Scheitert es (z. B. Platte voll), darf danach niemand
+        // etwas löschen, was angeblich gesichert ist (ClassDeletion, SummerHoliday)
+        // Only close() writes the file. If it fails (e.g. disk full), nobody may delete anything
+        // afterwards that is supposedly backed up (ClassDeletion, SummerHoliday)
+        if (! $zip->close() || ! is_file($zipPath)) {
+            @unlink($dbCopy);
+            throw new RuntimeException("Sicherung konnte nicht geschrieben werden: $zipPath");
+        }
         // Enthält Kinderdaten und meist den App-Schlüssel: nicht für alle lesbar (Standard 04)
         // Holds children's data and usually the app key: not readable by everyone (standard 04)
         @chmod($zipPath, 0640);

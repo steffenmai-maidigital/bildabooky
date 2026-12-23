@@ -10,7 +10,7 @@ Browser ── HTTPS (Reverse Proxy) ──► Apache + PHP 8.4 (Laravel 13)
 Scheduler-Container: php artisan schedule:work (Sicherung, Sommerferien, Medien und Sitzungen aufräumen)
 ```
 
-Ein Docker-Abbild, zwei Dienste (`app`, `scheduler`), kein Build-Schritt,
+Ein Docker-Image, zwei Dienste (`app`, `scheduler`), kein Build-Schritt,
 keine externen Dienste, Schriften oder CDNs.
 
 ## Schichten
@@ -21,8 +21,8 @@ keine externen Dienste, Schriften oder CDNs.
 | Controller | `app/Http/Controllers` | Bücher, Seiten (per fetch), Medien, Benutzer, Klassen, Konto, Einstellungen, Hilfe |
 | Middleware | `app/Http/Middleware` | SecurityHeaders, SetLocale, EnsureActiveAccount (gesperrte Konten verlieren die Sitzung), AuthenticateSession (Passwortwechsel beendet andere Sitzungen), CompanionOccasion (Art der letzten Aktion für Cara), EnsureClassSession, EnsurePasswordChanged (Passwort- und Zwei-Faktor-Pflicht), Rollen |
 | Modelle | `app/Models` | User, SchoolClass, Subject, Book, Page, Media, BookLog, ClassSession, Setting |
-| Bausteine | `app/Support` | Branding, Directory (LDAP), Mfa, Totp, AccountConfirmation (Bestätigung mit Passwort bzw. App-Code), Companion (Cara), Emoji, License, LegalPages, SummerHoliday, SessionRequirement, ClassDeletion, Backup, ErrorLog, ErrorPage |
-| Oberfläche | `resources/views`, `public/css/app.css`, `public/js` | Blade, ein Stylesheet, Editor (`editor.js`), Leser (`reader.js`), Buchseiten (`book.js`), Cara (`companion.js`, `companion-book.js`), Symbole (`symbols.js`, Twemoji) |
+| Bausteine | `app/Support` | Branding, Directory (LDAP), Mfa, Totp, AccountConfirmation (Bestätigung mit Passwort bzw. App-Code), Companion (Cara), Emoji, License, LegalPages, OldInput (Haken nach einem Formularfehler), SummerHoliday, SessionRequirement, ClassDeletion, Backup, ErrorLog, ErrorPage |
+| Oberfläche | `resources/views`, `public/css`, `public/fonts`, `public/js` | Blade, Oberfläche (`app.css`), Editor (`editor.css`), Buchseiten (`book.css`), mitgelieferte Schriften (`fonts.css`; für die Datei zum Mitnehmen `App\Support\BookFonts`), Editor (`editor.js`), Leser (`reader.js`), Buchseiten (`book.js`), Cara (`companion.js`, `companion-book.js`), Symbole (`symbols.js`, Twemoji) |
 
 ## Datenmodell (Kern)
 
@@ -38,7 +38,16 @@ keine externen Dienste, Schriften oder CDNs.
   (`Directory::authenticate`) → Konto anlegen/aktualisieren, Rolle aus
   Gruppen. Danach Zwei-Faktor nach Richtlinie (`Mfa`), Kinder Sitzungscode.
 - **Editor**: Seiten werden per `fetch` gespeichert; Fotos werden im Browser
-  verkleinert und ohne Standortdaten hochgeladen.
+  verkleinert und ohne Standortdaten hochgeladen. Jede Seite hat eine
+  `version`; hat inzwischen jemand anderes gespeichert, kommt 409, und der
+  Editor führt beide Fassungen je Element zusammen. Bei 401/419 legt er
+  Ungespeichertes als Entwurf in den `sessionStorage`
+  (`bdb-draft-<konto>-<buch>`) und übernimmt ihn nach dem Anmelden.
+- **Restzeit der Klassen-Sitzung**: Die Uhr fragt bei 0 `GET /session/remaining`;
+  wurde verlängert, läuft sie weiter, sonst lädt die Seite neu.
+- **Einstellungen**: `SettingsController::update` prüft alles, löst Gruppennamen
+  im Verzeichnis auf (ohne die Datenbank zu sperren) und speichert dann in einer
+  Transaktion; passt eine Angabe nicht, wird nichts gespeichert.
 - **Rechte an Büchern** (`Book::visibleTo`, `editableBy`, `manageableBy`,
   `logVisibleTo`): Lehrkräfte der Klasse für Bücher der Kinder, Klassenbücher
   und Vorlagen; eigene Bücher von Lehrkräften (`Book::isTeachersOwn`) nur

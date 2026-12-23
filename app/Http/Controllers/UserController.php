@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\SchoolClass;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
 /**
@@ -91,10 +93,15 @@ class UserController extends Controller
     }
 
     /**
-     * Viele Ersteller auf einmal: eine Zeile je Person „Vorname Nachname“
+     * Viele Ersteller auf einmal: eine Zeile je Person „Vorname Nachname“. Alle oder
+     * keiner: Bricht etwas ab, gibt es keine halbe Klasse ohne Zugangsdaten.
      *
-     * Many pupils at once: one line per person “First name Last name”
+     * Many pupils at once: one line per person “First name Last name”. All or
+     * none: if something fails, there is no half class without access details.
      */
+    public const BULK_MAX = 60;
+    private const BULK_LINE = 120;
+
     public function bulk(Request $request)
     {
         $actor = $request->user();
@@ -103,31 +110,42 @@ class UserController extends Controller
             'names'           => ['required', 'string', 'max:10000'],
         ]);
 
-        $credentials = [];
-        foreach (preg_split('/\R/', $data['names']) as $line) {
-            $line = trim(preg_replace('/\s+/', ' ', str_replace([',', ';', "\t"], ' ', $line)));
-            if ($line === '' || mb_strlen($line) > 120) {
-                continue;
-            }
-            $parts = explode(' ', $line);
-            $first = array_shift($parts);
-            $last = implode(' ', $parts);
+        $lines = collect(preg_split('/\R/', $data['names']))
+            ->map(fn ($line) => trim(preg_replace('/\s+/', ' ', str_replace([',', ';', "\t"], ' ', $line))))
+            ->filter(fn ($line) => $line !== '')->values();
+        if ($lines->count() > self::BULK_MAX) {
+            return back()->withInput()->withErrors(['names' => __('Höchstens :max Kinder auf einmal, das sind :n. Bitte die Liste aufteilen.', ['max' => self::BULK_MAX, 'n' => $lines->count()])]);
+        }
+        if ($long = $lines->first(fn ($line) => mb_strlen($line) > self::BULK_LINE)) {
+            return back()->withInput()->withErrors(['names' => __('Diese Zeile ist zu lang für einen Namen: „:zeile“', ['zeile' => mb_substr($long, 0, 60) . '…'])]);
+        }
+
+        // Passwörter zuerst berechnen: Das dauert je Kind einen Moment und soll die Datenbank
+        // nicht sperren, während andere Kinder an ihren Büchern arbeiten
+        // Compute the passwords first: that takes a moment per child and must not lock the
+        // database while other children are working on their books
+        @set_time_limit(300);
+        $new = $lines->map(function (string $line) {
             $plain = User::easyPassword();
-            $user = User::create([
+
+            return ['line' => $line, 'plain' => $plain, 'hash' => Hash::make($plain)];
+        });
+
+        $credentials = DB::transaction(fn () => $new->map(function (array $n) use ($data, $request) {
+            [$first, $last] = array_pad(explode(' ', $n['line'], 2), 2, '');
+            $user = new User([
                 'first_name'      => $first, 'last_name' => $last,
                 'username'        => User::uniqueUsername($first, $last),
-                'password'        => $plain, 'role' => User::PUPIL,
+                'password'        => $n['hash'], 'role' => User::PUPIL,
                 'school_class_id' => $data['school_class_id'],
             ]);
             if ($request->boolean('card')) {
-                $user->setCardPassword($plain);
-                $user->save();
+                $user->setCardPassword($n['plain']);
             }
-            $credentials[] = $this->access($user, $plain);
-            if (count($credentials) >= 60) {
-                break;
-            }
-        }
+            $user->save();
+
+            return $this->access($user, $n['plain']);
+        })->all());
 
         return redirect()->route('users.index', ['class' => $data['school_class_id']])
             ->with('ok', __(':n Schüler angelegt.', ['n' => count($credentials)]))

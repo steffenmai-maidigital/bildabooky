@@ -71,11 +71,11 @@ class LegalPages
     /**
      * Klartext → sicheres HTML: Zeilen mit „# “ werden Überschriften,
      * Leerzeilen trennen Absätze, Adressen und E-Mails werden zu Links.
-     * Alles andere wird maskiert — der Admin kann kein HTML einschleusen.
+     * Alles andere wird maskiert – der Admin kann kein HTML einschleusen.
      *
      * Plain text → safe HTML: lines starting with “# ” become headings,
      * blank lines separate paragraphs, addresses and e-mails become links.
-     * Everything else is escaped — the admin cannot inject HTML.
+     * Everything else is escaped – the admin cannot inject HTML.
      */
     public static function html(string $text): string
     {
@@ -121,9 +121,9 @@ class LegalPages
     }
 
     /**
-     * Vorlage für die Datenschutzerklärung — beschreibt, was BilDaBooky tatsächlich tut
+     * Vorlage für die Datenschutzerklärung – beschreibt, was BilDaBooky tatsächlich tut
      *
-     * Template for the privacy policy — describes what BilDaBooky actually does
+     * Template for the privacy policy – describes what BilDaBooky actually does
      */
     public static function privacyTemplate(): string
     {
@@ -131,7 +131,7 @@ class LegalPages
         return <<<TXT
 # Datenschutzerklärung für BilDaBooky
 
-Diese Erklärung gilt für die Buch-App BilDaBooky der Schule „{$school}“. Bitte vor der Veröffentlichung prüfen und ergänzen — die Angaben in [eckigen Klammern] müssen ersetzt werden.
+Diese Erklärung gilt für die Buch-App BilDaBooky der Schule „{$school}“. Bitte vor der Veröffentlichung prüfen und ergänzen – die Angaben in [eckigen Klammern] müssen ersetzt werden.
 
 ## Verantwortlich
 [Name und Anschrift der Schule, vertreten durch die Schulleitung]
@@ -146,20 +146,22 @@ Die Kinder gestalten im Unterricht eigene Bücher mit Text, Fotos, Zeichnungen u
 ## Welche Daten verarbeitet werden
 - Benutzerkonto: Benutzername, Vor- und Nachname, Klasse, Rolle, Passwort (nur verschlüsselt als Hash gespeichert), freiwillig ein zweiter Faktor für die Anmeldung
 - Inhalte der Bücher: Texte, Fotos, Zeichnungen und Tonaufnahmen, die die Kinder selbst einfügen
-- Änderungsprotokoll: wer wann ein gemeinsames Buch geändert hat (nur für Lehrkraft und Admin sichtbar)
-- Technische Daten: Fehlermeldungen (höchstens 30 Tage), Sitzungs-Cookie für die Anmeldung
+- Änderungsprotokoll: wer wann ein Buch geändert hat (nur für Lehrkraft und Admin sichtbar)
+- Anmelde-Sitzungen der Klasse: wer die Anmeldung freigeschaltet hat und welches Kind sich wann angemeldet hat (60 Tage)
+- Anmeldekarte, wenn die Lehrkraft sie hinterlegt: das Passwort des Kindes, verschlüsselt gespeichert
+- Technische Daten: Fehlermeldungen (höchstens 30 Tage), Cookies für Anmeldung und Sprache
 
 ## Wo die Daten liegen
 Alle Daten liegen ausschließlich auf dem Server der Schule [Ort/Betreiber des Servers]. BilDaBooky lädt keine Schriften, Skripte oder Bilder von fremden Servern, verwendet keine Werbung, keine Analyse- oder Tracking-Dienste und gibt keine Daten an Dritte weiter.
 
 ## Cookies
-Es wird nur ein technisch notwendiges Cookie für die Anmeldung gesetzt (Sitzung und Schutz vor gefälschten Anfragen). Es wird beim Abmelden bzw. nach Ablauf der Sitzung gelöscht.
+Es werden nur technisch notwendige Cookies gesetzt: für die Anmeldung (Sitzung und Schutz vor gefälschten Anfragen, sie enden mit der Sitzung) und für die gewählte Sprache. Dazu merkt sich der Browser auf dem Gerät Einstellungen der Ansicht, z. B. Hell oder Dunkel.
 
 ## Rechtsgrundlage
 [z. B. Art. 6 Abs. 1 lit. e DSGVO in Verbindung mit dem Schulgesetz des Landes; für Fotos und Tonaufnahmen gegebenenfalls die Einwilligung der Erziehungsberechtigten nach Art. 6 Abs. 1 lit. a DSGVO]
 
 ## Wie lange die Daten gespeichert werden
-Die Bücher bleiben gespeichert, solange das Kind die App nutzt. Zum Schuljahresende können alle Schülerkonten mit ihren Büchern gelöscht werden; die Kinder können ihre Bücher vorher als Datei mit nach Hause nehmen. Sicherungskopien werden nach [14] Tagen gelöscht.
+Die Bücher bleiben gespeichert, solange das Kind die App nutzt. Fotos, Zeichnungen und Töne, die aus einem Buch entfernt wurden, löscht BilDaBooky nach 30 Tagen. Zum Schuljahresende können alle Schülerkonten mit ihren Büchern gelöscht werden; die Kinder können ihre Bücher vorher als Datei mit nach Hause nehmen. Sicherungskopien werden nach [14] Tagen gelöscht.
 
 ## Ihre Rechte
 Sie haben das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung, auf Datenübertragbarkeit sowie auf Widerspruch und auf Widerruf einer Einwilligung. Wenden Sie sich dafür an die Schule. Außerdem können Sie sich bei der Datenschutz-Aufsichtsbehörde beschweren: [zuständige Landesbehörde].

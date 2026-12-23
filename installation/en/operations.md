@@ -31,20 +31,82 @@ docker exec bildabooky cat /data/.app_key
 
 ## Updates
 
-There is deliberately no `composer.lock`: every rebuild fetches the current
-versions within the ranges allowed in `composer.json`.
-
-**Docker:**
-
 ```bash
 cd bildabooky
-git pull                     # or unpack a new ZIP, keeping your own docker-compose.yml
-docker compose up -d --build
+docker compose pull
+docker compose up -d
+docker compose logs -f app
 ```
 
-**Synology Container Manager:** stop the project → unpack the new files over
-the old ones (back up your `docker-compose.yml` first and copy it back
-afterwards) → project → **Action → Clean**, then **Build**.
+`pull` downloads the newest image, `up -d` restarts both containers with it. Your
+own `docker-compose.yml` stays as it is. On a Synology you can also use Container
+Manager: [synology.md](synology.md#update).
+
+Before updating, check the [CHANGELOG](../../CHANGELOG.md) (in German) under
+**Geändert** (changed) for anything you need to do, e.g. a new setting.
+
+**When there is something new:** GitHub builds the image for every new version and
+also every Monday. The Monday rebuild does not change the program; it brings the
+current patches for PHP, Debian and the PHP packages. So an update is worthwhile
+even without a new version number, ideally once a month. The build number under
+**Help** shows when the running image was built.
+
+### Switching from a self-built installation
+
+Up to version 26112001 every installation built the image itself. Since then
+`docker-compose.yml` downloads the ready-made image. You switch once, and it takes a
+few minutes. **Data, accounts and settings are kept:** they are in the volumes
+`bildabooky_app-data` and so on, which are named after the project folder. So stay in the
+same folder.
+
+1. **Create a backup** as described under [Backups](#backups).
+2. **Keep your own Compose file:**
+
+   ```bash
+   cd bildabooky
+   cp docker-compose.yml docker-compose.old.yml
+   ```
+
+3. **Get the new file.** It overwrites the current one:
+
+   ```bash
+   curl -fLo docker-compose.yml https://raw.githubusercontent.com/steffenmai-maidigital/bildabooky/main/docker-compose.yml
+   ```
+
+   If you installed with `git clone`, use these commands instead. Without the first
+   one `git pull` stops because the file has been changed:
+
+   ```bash
+   git checkout docker-compose.yml
+   git pull
+   ```
+
+4. **Transfer your values.** `diff docker-compose.old.yml docker-compose.yml` shows
+   the differences. Usually these are the port, `APP_URL`, `SCHOOL_NAME`, `TRUSTED_PROXIES` and
+   the `LDAP_…` lines. If the old file contains an `APP_KEY`, it must come along:
+   without it the two-factor secrets and login cards can no longer be read.
+   Do **not** transfer `image: bildabooky:latest` and `build: .`.
+5. **Start:**
+
+   ```bash
+   docker compose pull
+   docker compose up -d
+   ```
+
+   Docker replaces the two containers and keeps using the existing volumes.
+6. **Check:** sign in and look at the version under **Help**. If BilDaBooky asks for a
+   new initial password and is empty, the project has a different name than before:
+   [empty installation after switching](#empty-installation-after-switching).
+7. **Tidy up** once everything works: `docker image rm bildabooky:latest` deletes the image
+   you built. `docker-compose.old.yml` may contain passwords, so delete it as well.
+   Only `docker-compose.yml` and `backups` are still needed in the project folder.
+
+**In Synology Container Manager:** stop the project, rename the old
+`docker-compose.yml` in File Station, upload the new one and transfer your values.
+Then **Action → Clean** and **Action → Build**. The project name stays the same.
+
+If you want to keep building it yourself, e.g. because of your own changes:
+[docker.md](docker.md#building-it-yourself).
 
 ### What happens on start
 
@@ -61,41 +123,49 @@ On every start the app container runs `php artisan app:upgrade`:
 
 | From version | What to do |
 |---|---|
+| after 26112001 | **Ready-made image instead of your own build:** [switch](#switching-from-a-self-built-installation) once. |
+| after 26112001 | If the database ever ran in demo mode, the demo passwords no longer work and the demo teachers are locked. |
 | after 26101802 | **School directory:** the teachers group is now mandatory. If it was empty, enter it under **Settings → 9**. Until then only members of the admins group can sign in with their school account. Own accounts are not affected. |
+| after 26101802 | **Delete old logs:** they may contain parts of directory passwords. Command under [Troubleshooting](#troubleshooting). |
 
 ### Versions
 
-Version numbers follow the scheme **YYMMDDNN** (date plus a running number
-for that day, e.g. `26101101`). Every build is called `bildabooky:latest`;
-published versions also carry their number. To list
-the images you have:
+Version numbers follow the scheme **YYMMDDNN**: date plus a running number for that
+day (`26112001` = first version on 20 Nov 2026). On ghcr.io every image is available
+under its number; `latest` is always the newest version.
+
+To decide yourself when a new version arrives, enter the number instead of `latest`
+for **both** services, e.g. `ghcr.io/steffenmai-maidigital/bildabooky:26112001`. The Monday
+patches are only available for the newest version, under `latest` and under its number.
+
+To list the images on your machine:
 
 ```bash
-docker image ls bildabooky
+docker image ls ghcr.io/steffenmai-maidigital/bildabooky
 ```
 
 ### Going back to an older version
 
-Because BilDaBooky refuses downgrades, going back also needs the database
-from before the update. Media and the key stay as they are.
+Because BilDaBooky refuses downgrades, going back also needs the database from before
+the update. Media and the key stay as they are.
 
 1. Stop the containers: `docker compose down`
-2. Find and restore the database backup taken before the update:
+2. Find and restore the backup taken before the update. Its name contains the old
+   version and the time, e.g. `backup_v26112001_…`:
 
    ```bash
-   docker run --rm -v bildabooky_app-data:/data alpine ls -1 /data/backups
+   docker run --rm -v bildabooky_app-data:/data alpine ls -1t /data/backups
    docker run --rm -v bildabooky_app-data:/data alpine sh -c \
      'cp /data/backups/FILE.sqlite /data/bildabooky.sqlite && rm -f /data/bildabooky.sqlite-wal /data/bildabooky.sqlite-shm'
    ```
 
-3. In `docker-compose.yml`, comment out the line `build: .` for **both**
-   services (`# build: .`) and put the old number in `image:`, e.g.
-   `image: bildabooky:26101101`. Without commenting it out, the next start
-   would build the new version again.
-4. Run `docker compose up -d`, or rebuild the project in Container Manager.
+3. In `docker-compose.yml` enter the old number instead of `latest` for **both**
+   services, e.g. `image: ghcr.io/steffenmai-maidigital/bildabooky:26112001`.
+4. `docker compose up -d`. If the old image is not on your machine, Docker downloads
+   it from ghcr.io.
 
-So don't clean up old images too eagerly (`docker image prune -a` removes
-them).
+Anything entered since the update is gone afterwards. Older versions no longer get
+patches; going back is only a temporary solution.
 
 ## Backups
 
@@ -134,7 +204,7 @@ name of the backup.
 cd bildabooky
 docker compose stop
 
-docker run --rm -v bildabooky_app-data:/data -v "$PWD/backups:/backups:ro" alpine sh -c "
+sudo docker run --rm -v bildabooky_app-data:/data -v "$PWD/backups:/backups:ro" alpine sh -c "
   set -e; mkdir /tmp/r && cd /tmp/r && unzip -q /backups/FILE.zip
   rm -f /data/bildabooky.sqlite /data/bildabooky.sqlite-wal /data/bildabooky.sqlite-shm
   cp bildabooky.sqlite /data/ && rm -rf /data/medien && cp -r medien /data/medien
@@ -162,6 +232,24 @@ login cards need a new password.
 
 **Moving to another server:** set up BilDaBooky there as described in the
 installation guide and start it once, then restore as shown above.
+
+## Test system
+
+A test system is a second, separate instance for trying out updates and
+for training:
+
+1. Create a folder `bildabooky-test` with an empty folder `backups` and copy
+   `docker-compose.yml` into it. The different folder name gives it its own volumes.
+2. In the copy change: `container_name` to `bildabooky-test` and
+   `bildabooky-test-scheduler`, the port to `"7291:80"`, `TEST_MODE: "true"` and
+   `APP_URL` accordingly.
+3. Run `docker compose up -d` in the `bildabooky-test` folder (Synology: a separate
+   project `bildabooky-test`).
+
+The test system shows the **TESTSYSTEM** banner at the top.
+
+Tip: enter a fixed version number in production and `latest` in the test system.
+Every new version then runs in the test system first.
 
 ## Emergencies
 
@@ -206,6 +294,35 @@ docker exec bildabooky php artisan bildabooky:clear-domain
   **Project → Log**.
 - For a precise error message in the browser, briefly set
   `APP_DEBUG: "true"`, rebuild and then **always** set it back to `"false"`.
+- Delete old logs:
+
+  ```bash
+  docker exec bildabooky sh -c 'rm -f storage/logs/laravel*.log'
+  ```
+
+  This is advisable once after updating from 26101802 or older. Until then the
+  beginning of a directory password could end up in the log if the directory was not
+  reachable during a sign-in. Delete copies of the volume `bildabooky_app-storage` as well.
+
+### Empty installation after switching
+
+Your data is not gone; BilDaBooky is just using different volumes. The project name
+comes from the folder name, which used to be a different one, e.g. `bildabooky-main`.
+To see the old name:
+
+```bash
+docker volume ls | grep app-data
+```
+
+Start again with the part before `_app-data` as the project name:
+
+```bash
+docker compose down
+docker compose -p bildabooky-main up -d
+```
+
+To make this permanent, add the line `name: bildabooky-main` before `services:` in
+`docker-compose.yml`. After that `docker compose up -d` is enough again.
 
 ### Resetting everything
 

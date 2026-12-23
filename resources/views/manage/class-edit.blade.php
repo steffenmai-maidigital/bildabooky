@@ -23,7 +23,7 @@
 
         <div class="panel">
             <h2 style="margin-top:0">👥 {{ __('Lehrkräfte der Klasse') }}</h2>
-            <p class="hint">{{ __('Alle Lehrkräfte der Klasse sehen alle Bücher der Klasse — in allen Fächern. Mit ★ kennzeichnest du die Klassenlehrkraft (verantwortlich für die Klasse, auch mehrere möglich); die Kinder sehen sie in ihrer Bibliothek.') }}</p>
+            <p class="hint">{{ __('Alle Lehrkräfte der Klasse sehen alle Bücher der Klasse – in allen Fächern. Mit ★ kennzeichnest du die Klassenlehrkraft (verantwortlich für die Klasse, auch mehrere möglich); die Kinder sehen sie in ihrer Bibliothek.') }}</p>
             @if($teachers->isEmpty())
                 <p>{{ __('Es gibt noch keine Lehrkräfte. Lege sie unter „Benutzer“ mit der Rolle Leiter an.') }}</p>
             @else
@@ -72,7 +72,7 @@
 
     <div class="panel danger-zone">
         <h2 style="margin-top:0">🗑️ {{ __('Klasse löschen') }}</h2>
-        <p>{{ __('Gelöscht werden die Klasse, ihre :kinder Kinder mit allen Büchern, Fotos und Tonaufnahmen sowie Klassenbücher und Aufgaben der Klasse — zusammen :buecher Bücher. Lehrkräfte bleiben erhalten.', ['kinder' => $deletion['pupils'], 'buecher' => $deletion['books']]) }}</p>
+        <p>{{ __('Gelöscht werden die Klasse, ihre :kinder Kinder mit allen Büchern, Fotos und Tonaufnahmen sowie Klassenbücher und Aufgaben der Klasse – zusammen :buecher Bücher. Lehrkräfte bleiben erhalten.', ['kinder' => $deletion['pupils'], 'buecher' => $deletion['books']]) }}</p>
         <p class="hint">{{ __('Unmittelbar vorher wird automatisch eine Sicherung im Ordner „backups“ angelegt. Die Löschung selbst lässt sich nicht rückgängig machen.') }}</p>
         <form method="post" action="{{ route('classes.destroy', $class) }}"
               onsubmit="return confirm(@js(__('Klasse :name mit allen Kindern und Büchern endgültig löschen?', ['name' => $class->name])))">

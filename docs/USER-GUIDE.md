@@ -29,19 +29,28 @@ Vorlagen der Lehrkraft.
 | **Neues Buch** | Name und Form (hoch, quadratisch, quer) wählen — fertig |
 | **Lesen** | durch das Buch blättern, Töne anhören |
 | **Bearbeiten** | Seiten gestalten |
-| **⋯** | drucken, als Datei mitnehmen, teilen, kopieren, löschen |
+| **⋯** | drucken, als Datei mitnehmen, kopieren, in ein anderes Fach legen, löschen |
+| **Teilen** (unter dem Buch) | mit der Lehrkraft oder mit der Klasse; nochmal tippen hebt es auf |
 
 ## 4. Der Editor
 
-- **Hinzufügen** (links, am Handy unten): Text, Foto, Kamera, Malen, Ton,
-  Sticker, Form, Seitenfarbe.
+- **Hinzufügen** (links, am Handy und am hochkant gehaltenen Tablet unten):
+  Text, Foto, Kamera, Malen, Ton, Sticker, Form, Seitenfarbe.
 - **Verschieben**: antippen und ziehen. **Größe**: runder Griff unten rechts.
   **Drehen**: Pfeil oben.
-- **Text**: zweimal antippen, dann schreiben; rechts Schrift, Größe, Farbe.
+- **Text**: zweimal antippen, dann schreiben; rechts (am Handy und am hochkant
+  gehaltenen Tablet unten) Schrift, Größe, Farbe. Die fünf Schriften liefert
+  BilDaBooky mit: Ein Buch sieht auf jedem Gerät gleich aus.
 - **Rückgängig** (↶) macht den letzten Schritt rückgängig. Gespeichert wird
-  automatisch.
-- **Seiten**: unten neue Seite anlegen, Reihenfolge per Ziehen ändern.
-- **Cara**, die schwarze Katze unten rechts, schläft, bis man sie antippt. Dann
+  automatisch. Klappt es nicht (z. B. kein WLAN), steht das oben, und
+  BilDaBooky versucht es alle paar Sekunden erneut.
+- **Abgemeldet, während das Buch offen ist?** In diesem Fenster neu anmelden:
+  Das Buch öffnet sich wieder, und Text, Sticker und eine angefangene Zeichnung
+  sind da. Nur ein Foto oder eine Tonaufnahme, die gerade erst entstanden war,
+  noch einmal machen. Das Fenster vorher nicht schließen.
+- **Seiten**: unten neue Seite anlegen, verschieben, doppeln oder löschen.
+- **Cara**, die schwarze Katze unten rechts (am Handy am Ende der Seite, bei der
+  Anmeldung im Bücherregal), schläft, bis man sie antippt. Dann
   gibt sie Tipps passend zur Seite; nach dem Speichern und nach Aktionen im
   Buch sagt sie kurz, was geschehen ist. Sie lässt sich verschieben (ziehen
   oder mit den Pfeiltasten). „Schlafen legen“ hält sie still, bis man sie
@@ -49,7 +58,8 @@ Vorlagen der Lehrkraft.
 
 ## 5. Teilen, Klassenbücher, Vorlagen
 
-- **Teilen** („mit der Lehrkraft“ oder „mit der Klasse“) über ⋯ beim Buch.
+- **Teilen** („mit der Lehrkraft“ oder „mit der Klasse“) über die Knöpfe unter
+  dem Buch oder im Editor unter ⚙️.
 - **Eigene Bücher von Lehrkräften** (kein Klassenbuch, keine Vorlage) sehen nur
   die Lehrkraft selbst und die Admins. Geteilt „mit der Lehrkraft“ lesen es die
   anderen Lehrkräfte der Klasse, „mit der Klasse“ auch die Kinder. Ändern darf
@@ -68,7 +78,8 @@ Vorlagen der Lehrkraft.
 
 ## 7. Für Lehrkräfte
 
-- **Benutzer**: ganze Klassenlisten auf einmal anlegen (eine Zeile je Kind),
+- **Benutzer**: ganze Klassenlisten auf einmal anlegen (eine Zeile je Kind,
+  höchstens 60),
   Passwörter zurücksetzen, Anmeldekarten drucken, eine Anmeldesperre aufheben
   (nach 10 falschen Passwörtern ist ein Kind 5 Minuten gesperrt).
 - **Klassen**: Bücher der Klasse, Fächer, Anmelde-Sitzung freischalten
@@ -101,4 +112,4 @@ anderen Geräten bist du abgemeldet und meldest dich mit dem neuen Passwort an.
 | „Dein Passwort wurde geändert. Bitte melde dich neu an.“? | Das Passwort wurde auf einem anderen Gerät geändert oder zurückgesetzt. Mit dem neuen Passwort anmelden. |
 | Ein entferntes Foto zurückholen? | Rückgängig im Editor, solange die Seite offen ist. Fotos, Zeichnungen und Töne, die auf keiner Seite mehr stehen, löscht BilDaBooky nach 30 Tagen endgültig. |
 | Kamera oder Mikrofon gehen nicht? | BilDaBooky muss über **https://** aufgerufen werden. |
-| „Für deine Klasse ist keine Sitzung freigegeben“? | Die Lehrkraft schaltet die Anmeldung unter Klassen → Anmeldung frei. |
+| „Name oder Passwort stimmt nicht, oder deine Klasse ist noch nicht freigegeben“? | Name und Passwort prüfen. Stimmt beides, schaltet die Lehrkraft die Anmeldung unter Klassen → Anmeldung frei. Die Meldung ist absichtlich in allen Fällen gleich, damit niemand daran Namen ablesen kann. |

@@ -9,7 +9,7 @@
                 <h2 style="margin:0">🔑 {{ __('Zugangsdaten') }}</h2>
                 <button class="primary small" onclick="printCards()">🖨 {{ __('Karten drucken') }}</button>
             </div>
-            <p class="hint">{{ __('Diese Passwörter werden nur jetzt angezeigt — außer bei Karten, die hinterlegt wurden.') }}</p>
+            <p class="hint">{{ __('Diese Passwörter werden nur jetzt angezeigt – außer bei Karten, die hinterlegt wurden.') }}</p>
             @include('partials.credentials')
         </div>
     @endif
@@ -34,22 +34,22 @@
         </form>
 
         <div class="table-scroll">
-        <table class="list">
+        <table class="list cards">
             <thead><tr><th>{{ __('Name') }}</th><th>{{ __('Benutzername') }}</th><th>{{ __('Rolle') }}</th><th>{{ __('Klasse') }}</th><th>{{ __('Bücher') }}</th><th>{{ __('Zuletzt da') }}</th><th></th></tr></thead>
             <tbody>
             @forelse($users as $u)
                 <tr>
-                    <td><b>{{ $u->last_name }}</b>{{ $u->last_name ? ',' : '' }} {{ $u->first_name }}
+                    <td class="card-title"><b>{{ $u->last_name }}</b>{{ $u->last_name ? ',' : '' }} {{ $u->first_name }}
                         @if($u->hasTwoFactor()) <span title="{{ __('Zwei-Faktor aktiv') }}">🔐</span>@endif
                         @unless($u->isLocal()) <span class="badge kind" title="{{ __('Meldet sich mit dem Schulkonto an') }}">🏫 {{ __('Schulkonto') }}</span>@endunless
                         @if($u->hasCard()) <span title="{{ __('Anmeldekarte hinterlegt') }}">🪪</span>@endif
                         @unless($u->active) <span class="badge locked" title="{{ __('Anmeldung nicht möglich') }}">⛔ {{ __('Konto gesperrt') }}</span>@endunless</td>
-                    <td><code>{{ $u->username }}</code></td>
-                    <td><span class="badge {{ $u->role }}">{{ $u->roleLabel() }}</span></td>
-                    <td>{{ $u->isTeacher() ? $u->ledClasses->pluck('name')->join(', ') : $u->schoolClass?->name }}</td>
-                    <td>{{ $u->books_count }}</td>
-                    <td class="hint">{{ $u->last_login_at?->format('d.m.Y H:i') ?? '—' }}</td>
-                    <td><a class="btn small" href="{{ route('users.edit', $u) }}">✏️ {{ __('Bearbeiten') }}</a></td>
+                    <td data-label="{{ __('Benutzername') }}"><code>{{ $u->username }}</code></td>
+                    <td data-label="{{ __('Rolle') }}"><span class="badge {{ $u->role }}">{{ $u->roleLabel() }}</span></td>
+                    <td data-label="{{ __('Klasse') }}">{{ ($u->isPupil() ? $u->schoolClass?->name : $u->ledClasses->pluck('name')->join(', ')) ?: '—' }}</td>
+                    <td data-label="{{ __('Bücher') }}">{{ $u->books_count }}</td>
+                    <td data-label="{{ __('Zuletzt da') }}" class="hint">{{ $u->last_login_at?->format('d.m.Y H:i') ?? '—' }}</td>
+                    <td class="actions"><a class="btn small" href="{{ route('users.edit', $u) }}">✏️ {{ __('Bearbeiten') }}</a></td>
                 </tr>
             @empty
                 <tr><td colspan="7" class="empty">{{ __('Keine Benutzer gefunden.') }}</td></tr>
@@ -72,14 +72,16 @@
                 <div>
                     <label for="bulk-class">{{ __('Klasse') }}</label>
                     <select id="bulk-class" name="school_class_id" required>
-                        @foreach($classes as $c)<option value="{{ $c->id }}" @selected(request('class') == $c->id)>{{ $c->name }}</option>@endforeach
+                        @foreach($classes as $c)<option value="{{ $c->id }}" @selected(old('school_class_id', request('class')) == $c->id)>{{ $c->name }}</option>@endforeach
                     </select>
                 </div>
             </div>
-            <label for="names">{{ __('Namen — eine Zeile je Kind: Vorname Nachname') }}</label>
-            <textarea id="names" name="names" required placeholder="Mia Sommer&#10;Ben Yilmaz&#10;Lea Novak"></textarea>
+            <label for="names">{{ __('Namen – eine Zeile je Kind: Vorname Nachname') }}</label>
+            <textarea id="names" name="names" required placeholder="Mia Sommer&#10;Ben Yilmaz&#10;Lea Novak" @error('names') aria-invalid="true" aria-describedby="names-error" @enderror>{{ old('names') }}</textarea>
+            @error('names')<p class="field-error" id="names-error" role="alert">{{ $message }}</p>@enderror
             <label class="check"><input type="checkbox" name="card" value="1"> {{ __('Anmeldekarte hinterlegen (Passwort verschlüsselt speichern, Karte jederzeit neu druckbar)') }}</label>
-            <p class="hint">{{ __('Benutzername und ein leichtes Passwort (z. B. „tiger47“) werden automatisch vergeben.') }}</p>
+            <p class="hint">{{ __('Benutzername und ein leichtes Passwort (z. B. „tiger47“) werden automatisch vergeben.') }}
+                {{ __('Höchstens :max Kinder auf einmal; eine ganze Klasse dauert einen Moment.', ['max' => \App\Http\Controllers\UserController::BULK_MAX]) }}</p>
             <button class="primary">➕ {{ __('Anlegen') }}</button>
         </form>
     </details>

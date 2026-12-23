@@ -74,7 +74,7 @@ class PageController extends Controller
         $background = Page::color($data['background'] ?? null, '#ffffff');
 
         $result = DB::transaction(function () use ($page, $data, $json, $background, $elements) {
-            $current = Page::lockForUpdate()->find($page->id);
+            $current = Page::lockForUpdate()->findOrFail($page->id);   // eben gelöscht: 404 / just deleted: 404
             if (isset($data['version']) && (int) $data['version'] !== (int) $current->version) {
                 return ['conflict' => $current];
             }
@@ -106,11 +106,15 @@ class PageController extends Controller
     public function destroy(Request $request, Book $book, Page $page)
     {
         abort_unless($page->book_id == $book->id && $book->manageableBy($request->user()), 403);
-        abort_if($book->pages()->count() <= 1, 422, __('Ein Buch braucht mindestens eine Seite.'));
-        BookLog::record($book, $request->user(), 'page_removed', [], $page);
-        $page->delete();
-        $this->renumber($book->pages()->get());
-        $book->touch();
+        // Prüfen und Löschen zusammen: Löschen zwei Lehrkräfte gleichzeitig, bleibt eine Seite übrig
+        // check and delete together: if two teachers delete at the same time, one page remains
+        DB::transaction(function () use ($request, $book, $page) {
+            abort_if($book->pages()->count() <= 1, 422, __('Ein Buch braucht mindestens eine Seite.'));
+            BookLog::record($book, $request->user(), 'page_removed', [], $page);
+            $page->delete();
+            $this->renumber($book->pages()->get());
+            $book->touch();
+        });
         return response()->json(['ok' => true]);
     }
 

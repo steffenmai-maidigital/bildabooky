@@ -51,6 +51,9 @@ Route::get('/logout', fn () => redirect()->route('home'));
 
 Route::middleware(['auth', 'class-session'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    // Restzeit der Klassen-Sitzung (die Uhr fragt bei 0 nach, ob verlängert wurde)
+    // Remaining time of the class session (the clock asks at 0 whether it was extended)
+    Route::get('/session/remaining', [AuthController::class, 'sessionRemaining'])->name('session.remaining')->middleware('no-history');
 
     // Eigenes Konto: Passwort und Zwei-Faktor – erreichbar, auch solange das Startpasswort
     // oder die Pflicht-Einrichtung des zweiten Faktors noch aussteht (Standard 09)

@@ -4,11 +4,25 @@
 @section('content')
     <h1>🎨 {{ __('Einstellungen') }}</h1>
 
+    {{-- Sprungmarken in der Reihenfolge des Handbuchs; das Logo (5) hat ein eigenes Formular am Ende der Seite
+         Jump links in the order of the manual; the logo (5) has a form of its own at the end of the page --}}
+    <nav class="jump-links" aria-label="{{ __('Einstellungen') }}">
+        <a href="#s1">1 · {{ __('Schule') }}</a>
+        <a href="#s2">2 · {{ __('Domain') }}</a>
+        <a href="#s3">3 · {{ __('Farben') }}</a>
+        <a href="#s4">4 · {{ __('Lizenz') }}</a>
+        <a href="#s5">5 · {{ __('Logo') }}</a>
+        <a href="#s6">6 · {{ __('Sommerferienmodus') }}</a>
+        <a href="#s7">7 · Cara</a>
+        <a href="#s8">8 · {{ __('Anmeldung und Klassen') }}</a>
+        <a href="#s9">9 · {{ __('Anmeldung über das Schulverzeichnis') }}</a>
+        <a href="#s10">10 · {{ __('Impressum und Datenschutz') }}</a>
+    </nav>
     <form method="post" action="{{ route('settings.update') }}" id="settings">
         @csrf @method('put')
 
         <div class="panel">
-            <h2 style="margin-top:0">1 · 🏫 {{ __('Schule') }}</h2>
+            <h2 id="s1" style="margin-top:0">1 · 🏫 {{ __('Schule') }}</h2>
             <label for="brand_company_name">{{ __('Name der Schule') }}</label>
             <input type="text" id="brand_company_name" name="brand_company_name" maxlength="80" required value="{{ old('brand_company_name', $B::school()) }}">
             <label for="brand_footer_text">{{ __('Text in der Fußzeile (freiwillig)') }}</label>
@@ -17,7 +31,7 @@
         </div>
 
         <div class="panel">
-            <h2 style="margin-top:0">2 · 🌐 {{ __('Domain') }}</h2>
+            <h2 id="s2" style="margin-top:0">2 · 🌐 {{ __('Domain') }}</h2>
             <label for="domain">{{ __('Öffentliche Adresse') }}</label>
             <input type="text" id="domain" name="domain" maxlength="200" value="{{ old('domain', $B::domain()) }}"
                    placeholder="https://buecher.meine-schule.de" autocapitalize="none" spellcheck="false">
@@ -28,11 +42,11 @@
             @endif
             <p class="hint"><b>{{ __('Erst eintragen, wenn BilDaBooky unter dieser Adresse schon erreichbar ist.') }}</b>
                 {{ __('Am sichersten: BilDaBooky zuerst über die neue Adresse öffnen und sie dann hier eintragen. Sonst laden die Seiten von einer Adresse, die nicht antwortet, und man kommt nicht mehr hinein.') }}</p>
-            <p class="hint">{{ __('Falls du dich ausgesperrt hast:') }} <code>docker exec bildabooky php artisan bildabooky:domain-leeren</code></p>
+            <p class="hint">{{ __('Falls du dich ausgesperrt hast:') }} <code>docker exec bildabooky php artisan bildabooky:clear-domain</code></p>
         </div>
 
         <div class="panel">
-            <h2 style="margin-top:0">3 · 🎨 {{ __('Farben') }}</h2>
+            <h2 id="s3" style="margin-top:0">3 · 🎨 {{ __('Farben') }}</h2>
             <div class="colour-choice-list">
                 @foreach(['brand_accent_color' => __('Akzentfarbe (Knöpfe, Hervorhebungen)'), 'brand_header_color' => __('Kopfzeile'), 'brand_background_color' => __('Hintergrund')] as $k => $title)
                     <label class="colour-choice">
@@ -45,12 +59,12 @@
                 <div class="bp-header"><span class="bp-logo"><img src="{{ $B::logoUrl() }}" alt=""></span><b>{{ $B::school() }}</b><span class="bp-nav">{{ __('Bibliothek') }}</span></div>
                 <div class="bp-content"><span class="bp-button">{{ __('Neues Buch') }}</span><span class="bp-button second">{{ __('Lesen') }}</span></div>
             </div>
-            <label class="check"><input type="checkbox" name="reset_colours" value="1"> {{ __('Farben auf Standard zurücksetzen') }}</label>
+            <label class="check"><input type="checkbox" name="reset_colours" value="1" @checked(old('reset_colours'))> {{ __('Farben auf Standard zurücksetzen') }}</label>
             <p class="hint">{{ __('Die Schriftfarbe auf Knöpfen und Kopfzeile wird automatisch hell oder dunkel gewählt, damit alles lesbar bleibt.') }}</p>
         </div>
 
         <div class="panel">
-            <h2 style="margin-top:0">4 · 📜 {{ __('Lizenz') }}</h2>
+            <h2 id="s4" style="margin-top:0">4 · 📜 {{ __('Lizenz') }}</h2>
             <div class="row">
                 <div><label for="license_company">{{ __('Schule (Lizenznehmer)') }}</label>
                     <input type="text" id="license_company" name="license_company" maxlength="150" value="{{ old('license_company', \App\Models\Setting::get('license_company')) }}" placeholder="{{ __('Grundschule am Park') }}"></div>
@@ -62,17 +76,17 @@
         </div>
 
         <div class="panel summer {{ $summer['enabled'] ? 'on' : '' }}">
-            <h2 style="margin-top:0">6 · ☀️ {{ __('Sommerferienmodus') }}</h2>
+            <h2 id="s6" style="margin-top:0">6 · ☀️ {{ __('Sommerferienmodus') }}</h2>
             <p>{{ __('Räumt zum Schuljahresende auf: Am gewählten Tag werden ALLE Schülerkonten mit ihren Büchern, Fotos, Tonaufnahmen und Protokolleinträgen endgültig gelöscht. Lehrkräfte und Admins bleiben erhalten.') }}</p>
-            <label class="check"><input type="checkbox" name="summer_enabled" value="1" @checked(old('summer_enabled', $summer['enabled']))> <b>{{ __('Sommerferienmodus einschalten') }}</b></label>
+            <label class="check"><input type="checkbox" name="summer_enabled" value="1" @checked(\App\Support\OldInput::checked('summer_enabled', (bool) ($summer['enabled'])))> <b>{{ __('Sommerferienmodus einschalten') }}</b></label>
             <div class="row">
                 <div style="max-width:260px"><label for="summer_date">{{ __('Datum der Durchführung') }}</label>
                     <input type="date" id="summer_date" name="summer_date" min="{{ today()->addDay()->toDateString() }}"
                            value="{{ old('summer_date', $summer['date']?->toDateString()) }}"></div>
             </div>
-            <label class="check"><input type="checkbox" name="summer_class_books" value="1" @checked(old('summer_class_books', $summer['options']['class_books']))> {{ __('Auch Klassenbücher und Vorlagen löschen (sie enthalten Inhalte der Kinder)') }}</label>
-            <label class="check"><input type="checkbox" name="summer_classes" value="1" @checked(old('summer_classes', $summer['options']['classes']))> {{ __('Auch die Klassen löschen — empfohlen: Das neue Schuljahr beginnt leer, Lehrkräfte bleiben und tragen sich in die neuen Klassen ein (dann werden auch Klassenbücher und Aufgaben gelöscht)') }}</label>
-            <label class="check"><input type="checkbox" name="summer_yearly" value="1" @checked(old('summer_yearly', $summer['options']['yearly']))> {{ __('Jedes Jahr am selben Tag wiederholen') }}</label>
+            <label class="check"><input type="checkbox" name="summer_class_books" value="1" @checked(\App\Support\OldInput::checked('summer_class_books', (bool) ($summer['options']['class_books'])))> {{ __('Auch Klassenbücher und Vorlagen löschen (sie enthalten Inhalte der Kinder)') }}</label>
+            <label class="check"><input type="checkbox" name="summer_classes" value="1" @checked(\App\Support\OldInput::checked('summer_classes', (bool) ($summer['options']['classes'])))> {{ __('Auch die Klassen löschen – empfohlen: Das neue Schuljahr beginnt leer, Lehrkräfte bleiben und werden den neuen Klassen zugeordnet (dann werden auch Klassenbücher und Aufgaben gelöscht)') }}</label>
+            <label class="check"><input type="checkbox" name="summer_yearly" value="1" @checked(\App\Support\OldInput::checked('summer_yearly', (bool) ($summer['options']['yearly'])))> {{ __('Jedes Jahr am selben Tag wiederholen') }}</label>
 
             @php($v = $summer['preview'])
             <div class="flash info" style="margin-top:.8rem">
@@ -81,7 +95,7 @@
             </div>
             <ul class="hint">
                 <li>{{ __('Unmittelbar vorher wird automatisch eine Sicherung im Ordner „backups“ angelegt; sie wird wie alle Sicherungen nach der eingestellten Frist gelöscht.') }}</li>
-                <li>{{ __('Drei Wochen vorher sehen alle einen Hinweis — die Kinder werden gebeten, ihre Bücher als Datei mit nach Hause zu nehmen.') }}</li>
+                <li>{{ __('Drei Wochen vorher sehen alle einen Hinweis – die Kinder werden gebeten, ihre Bücher als Datei mit nach Hause zu nehmen.') }}</li>
                 <li>{{ __('Die Löschung läuft in der Nacht des gewählten Tages (um 3 Uhr).') }}</li>
             </ul>
             @if(! $summer['enabled'] || $errors->has('summer_confirmed'))
@@ -93,24 +107,24 @@
         </div>
 
         <div class="panel">
-            <h2 style="margin-top:0">7 · 🐈 Cara</h2>
+            <h2 id="s7" style="margin-top:0">7 · 🐈 Cara</h2>
             <p>{{ __('Cara ist eine schwarze Katze. Sie schläft unten rechts, bis man sie antippt. Dann gibt sie Tipps passend zu Rolle und Seite. Nach dem Speichern sagt sie kurz, was geschehen ist.') }}</p>
-            <label class="check"><input type="checkbox" name="companion_enabled" value="1" @checked(old('companion_enabled', \App\Support\Companion::enabled()))> <b>{{ __('Cara für alle anzeigen') }}</b></label>
+            <label class="check"><input type="checkbox" name="companion_enabled" value="1" @checked(\App\Support\OldInput::checked('companion_enabled', (bool) (\App\Support\Companion::enabled())))> <b>{{ __('Cara für alle anzeigen') }}</b></label>
             <p class="hint">{{ __('Ausgeschaltet sieht sie niemand. Eingeschaltet kann jede Person sie unter „Konto“ für sich ausblenden.') }}</p>
         </div>
 
 
         <div class="panel">
-            <h2 style="margin-top:0">8 · 🔓 {{ __('Anmeldung und Klassen') }}</h2>
-            <label class="check"><input type="checkbox" name="session_required" value="1" @checked(old('session_required', \App\Support\SessionRequirement::required()))>
+            <h2 id="s8" style="margin-top:0">8 · 🔓 {{ __('Anmeldung und Klassen') }}</h2>
+            <label class="check"><input type="checkbox" name="session_required" value="1" @checked(\App\Support\OldInput::checked('session_required', (bool) (\App\Support\SessionRequirement::required())))>
                 <b>{{ __('Kinder können sich nur während einer Sitzung ihrer Klasse anmelden') }}</b></label>
-            <label class="check"><input type="checkbox" name="teachers_can_join" value="1" @checked(old('teachers_can_join', \App\Http\Controllers\ClassController::joiningAllowed()))>
+            <label class="check"><input type="checkbox" name="teachers_can_join" value="1" @checked(\App\Support\OldInput::checked('teachers_can_join', (bool) (\App\Http\Controllers\ClassController::joiningAllowed())))>
                 <b>{{ __('Lehrkräfte dürfen sich selbst in Klassen eintragen') }}</b></label>
-            <p class="hint">{{ __('Unter „Klassen“ sehen Lehrkräfte dann alle Klassen und können sich mit ihren Fächern eintragen — praktisch zum Schuljahresbeginn. Ausgeschaltet ordnet nur der Admin zu.') }}</p>
-            <p class="hint">{{ __('Lehrkräfte schalten die Anmeldung je Klasse frei (60, 120, 180 Minuten oder bis zu 7 Tage, dann bis 17 Uhr). Die Kinder melden sich mit Passwort und dem 6-stelligen Sitzungscode an — das ersetzt bei ihnen die Zwei-Faktor-Anmeldung. Ausgeschaltet können sich Kinder jederzeit nur mit Passwort anmelden.') }}</p>
+            <p class="hint">{{ __('Unter „Klassen“ sehen Lehrkräfte dann alle Klassen und können sich mit ihren Fächern eintragen – praktisch zum Schuljahresbeginn. Ausgeschaltet ordnet nur der Admin zu.') }}</p>
+            <p class="hint">{{ __('Lehrkräfte schalten die Anmeldung je Klasse frei (60, 120, 180 Minuten oder bis zu 7 Tage, dann bis 17 Uhr). Die Kinder melden sich mit Passwort und dem 6-stelligen Sitzungscode an – das ersetzt bei ihnen die Zwei-Faktor-Anmeldung. Ausgeschaltet können sich Kinder jederzeit nur mit Passwort anmelden.') }}</p>
 
             <h3>🔐 {{ __('Zwei-Faktor-Anmeldung') }}</h3>
-            <p class="hint" style="margin-top:0">{{ __('Zusätzlicher Code aus einer Authenticator-App für Lehrkräfte und Admins — je Gruppe: Pflicht (muss eingerichtet werden), wählbar (jeder kann) oder aus. Kinder haben nie einen zweiten Faktor. Ausnahmen je Person unter „Benutzer“.') }}</p>
+            <p class="hint" style="margin-top:0">{{ __('Zusätzlicher Code aus einer Authenticator-App für Lehrkräfte und Admins – je Gruppe: Pflicht (muss eingerichtet werden), wählbar (jeder kann) oder aus. Kinder haben nie einen zweiten Faktor. Ausnahmen je Person unter „Benutzer“.') }}</p>
             <div class="row">
                 @foreach(\App\Support\Mfa::groups() as $mfaKey => [$mfaLabel])
                     <div style="max-width:260px">
@@ -130,9 +144,9 @@
         </div>
 
         <div class="panel">
-            <h2 style="margin-top:0">9 · 🏫 {{ __('Anmeldung über das Schulverzeichnis') }}</h2>
-            <p>{{ __('Lehrkräfte und Admins können sich zusätzlich mit ihrem Schulkonto anmelden — Active Directory, Samba, Univention oder OpenLDAP. Kinder haben immer eigene Konten in BilDaBooky. Eigene Konten für Lehrkräfte funktionieren weiterhin.') }}</p>
-            <label class="check"><input type="checkbox" name="ldap_enabled" value="1" @checked(old('ldap_enabled', $directory['enabled']))> <b>{{ __('Anmeldung über das Schulverzeichnis einschalten') }}</b></label>
+            <h2 id="s9" style="margin-top:0">9 · 🏫 {{ __('Anmeldung über das Schulverzeichnis') }}</h2>
+            <p>{{ __('Lehrkräfte und Admins können sich zusätzlich mit ihrem Schulkonto anmelden – Active Directory, Samba, Univention oder OpenLDAP. Kinder haben immer eigene Konten in BilDaBooky. Eigene Konten für Lehrkräfte funktionieren weiterhin.') }}</p>
+            <label class="check"><input type="checkbox" name="ldap_enabled" value="1" @checked(\App\Support\OldInput::checked('ldap_enabled', (bool) ($directory['enabled'])))> <b>{{ __('Anmeldung über das Schulverzeichnis einschalten') }}</b></label>
             <div class="row">
                 <div><label for="ldap_host">{{ __('Server (Hostname oder IP, mehrere mit Komma)') }}</label><input type="text" id="ldap_host" name="ldap_host" value="{{ old('ldap_host', $directory['host']) }}" placeholder="dc01.schule.local" autocapitalize="none" spellcheck="false"></div>
                 <div style="max-width:140px"><label for="ldap_port">{{ __('Port') }}</label><input type="number" id="ldap_port" name="ldap_port" value="{{ old('ldap_port', $directory['port']) }}" min="1" max="65535"></div>
@@ -143,7 +157,7 @@
                         @endforeach
                     </select></div>
             </div>
-            <label class="check"><input type="checkbox" name="ldap_certificate" value="1" @checked(old('ldap_certificate', $directory['certificate']))> {{ __('Zertifikat des Servers prüfen (empfohlen; aus bei selbst signierten Zertifikaten im Testnetz)') }}</label>
+            <label class="check"><input type="checkbox" name="ldap_certificate" value="1" @checked(\App\Support\OldInput::checked('ldap_certificate', (bool) ($directory['certificate'])))> {{ __('Zertifikat des Servers prüfen (empfohlen; aus bei selbst signierten Zertifikaten im Testnetz)') }}</label>
             <label for="ldap_ca_certificate">{{ __('Eigene Zertifizierungsstelle (CA-Zertifikat im PEM-Format, optional)') }}</label>
             <textarea id="ldap_ca_certificate" name="ldap_ca_certificate" rows="4" spellcheck="false" autocapitalize="none" placeholder="-----BEGIN CERTIFICATE-----&#10;…&#10;-----END CERTIFICATE-----" style="font-family:monospace;font-size:.8rem">{{ old('ldap_ca_certificate', $directory['ca_certificate']) }}</textarea>
             <p class="hint">{{ __('Nötig, wenn das Verzeichnis ein Zertifikat der eigenen Firmen- oder Schul-CA verwendet. Dann die Prüfung eingeschaltet lassen, statt sie abzuschalten.') }}</p>
@@ -151,7 +165,8 @@
             <input type="text" id="ldap_base_dn" name="ldap_base_dn" value="{{ old('ldap_base_dn', $directory['base_dn']) }}" placeholder="DC=schule,DC=local" autocapitalize="none" spellcheck="false">
             <div class="row">
                 <div><label for="ldap_bind_dn">{{ __('Servicekonto (DN oder Anmeldename, nur lesend)') }}</label><input type="text" id="ldap_bind_dn" name="ldap_bind_dn" value="{{ old('ldap_bind_dn', $directory['bind_dn']) }}" placeholder="CN=svc-bildabooky,OU=Service,DC=schule,DC=local" autocomplete="off"></div>
-                <div><label for="ldap_bind_password">{{ __('Passwort des Servicekontos') }} <span class="hint">({{ __('leer lassen = unverändert; nach einem Serverwechsel neu eingeben') }})</span></label><input type="password" id="ldap_bind_password" name="ldap_bind_password" value="" autocomplete="new-password"></div>
+                <div><label for="ldap_bind_password">{{ __('Passwort des Servicekontos') }} <span class="hint">({{ __('leer lassen = unverändert; nach einem Serverwechsel neu eingeben') }})</span></label><input type="password" id="ldap_bind_password" name="ldap_bind_password" value="" autocomplete="new-password">
+                    @if(old('ldap_bind_password_again'))<p class="field-error" role="alert">{{ __('Bitte das Passwort des Servicekontos noch einmal eingeben. Es ist noch nicht gespeichert.') }}</p>@endif</div>
             </div>
             <div class="row">
                 <div><label for="ldap_group_teacher">{{ __('Gruppe der Lehrkräfte (DN oder Name)') }}</label><input type="text" id="ldap_group_teacher" name="ldap_group_teacher" value="{{ old('ldap_group_teacher', \App\Models\Setting::get('ldap_group_teacher')) }}" placeholder="Lehrkraefte" @error('ldap_group_teacher') aria-invalid="true" aria-describedby="ldap_group_teacher-error" @enderror>
@@ -178,7 +193,7 @@
         </div>
 
         <div class="panel legal-settings">
-            <h2 style="margin-top:0">10 · ⚖️ {{ __('Impressum und Datenschutz') }}</h2>
+            <h2 id="s10" style="margin-top:0">10 · ⚖️ {{ __('Impressum und Datenschutz') }}</h2>
             <p>{{ __('Eingeschaltete Seiten sind ohne Anmeldung erreichbar und stehen auf der Anmeldeseite und unten auf jeder Seite.') }}</p>
             @foreach(\App\Support\LegalPages::TYPES as $type)
                 @php($R = \App\Support\LegalPages::class)
@@ -186,7 +201,7 @@
                 <fieldset class="legal" data-type="{{ $type }}">
                     <legend>{{ $type === 'imprint' ? '⚖️' : '🔒' }} {{ $R::title($type) }}
                         @if($R::enabled($type)) · <a href="{{ $R::url($type) }}" target="_blank" rel="noopener">👀 {{ __('Ansehen') }}</a>@endif</legend>
-                    <label class="check"><input type="checkbox" name="{{ $type }}_enabled" value="1" @checked(old($type . '_enabled', \App\Models\Setting::get($type . '_enabled', '0') === '1'))>
+                    <label class="check"><input type="checkbox" name="{{ $type }}_enabled" value="1" @checked(\App\Support\OldInput::checked($type . '_enabled', (bool) (\App\Models\Setting::get($type . '_enabled', '0') === '1')))>
                         <b>{{ __(':seite anzeigen', ['seite' => $R::title($type)]) }}</b></label>
                     <div class="legal-choice">
                         <label class="check"><input type="radio" name="{{ $type }}_type" value="text" @checked($typeChoice !== 'link')> {{ __('Text hier eingeben') }}</label>
@@ -210,7 +225,7 @@
             @endforeach
         </div>
 
-        <div class="actions" style="margin-bottom:1.2rem"><button class="primary">💾 {{ __('Speichern') }}</button></div>
+        <div class="actions save-bar"><button class="primary">💾 {{ __('Speichern') }}</button></div>
     </form>
 
     <div class="panel">
@@ -223,7 +238,7 @@
     </div>
 
     <div class="panel">
-        <h2 style="margin-top:0">5 · 🖼️ {{ __('Logo') }}</h2>
+        <h2 id="s5" style="margin-top:0">5 · 🖼️ {{ __('Logo') }}</h2>
         <div class="row" style="align-items:center">
             <div class="auto logo-preview"><img src="{{ $B::logoUrl() }}" alt="{{ __('Logo') }}"></div>
             <div>

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -33,29 +34,44 @@ class AccountConfirmation
     {
         $request->validate(['password' => ['required', 'string', 'max:200']]);
         $user = $request->user();
-
-        $key = 'account-confirm:' . $user->id;
-        if (RateLimiter::tooManyAttempts($key, 5)) {
-            throw ValidationException::withMessages(['password' => __('Zu viele Versuche. Bitte warte :n Sekunden.', [
-                'n' => RateLimiter::availableIn($key),
-            ])]);
-        }
-
         $input = (string) $request->input('password');
         if ($user->isLocal()) {
-            $ok = Hash::check($input, $user->password);
-        } else {
+            return self::passwordMatches($user, $input, 'password');
+        }
+
+        return self::throttled($user, 'password', function () use ($user, $input) {
             // Ein Code der Authenticator-App gilt nur einmal (last_step wie bei der Anmeldung)
             // A code from the authenticator app is valid only once (last_step as at sign-in)
             $step = $user->hasTwoFactor()
                 ? Totp::verify($user->two_factor_secret, (string) preg_replace('/\s+/', '', $input), $user->two_factor_last_step)
                 : null;
-            $ok = $step !== null;
-            if ($ok) {
+            if ($step !== null) {
                 $user->forceFill(['two_factor_last_step' => $step])->save();
             }
-        }
 
+            return $step !== null;
+        });
+    }
+
+    /**
+     * Passwort eines eigenen Kontos prüfen, gebremst wie passes(); $field: Feld für die Meldung
+     *
+     * Check the password of an own account, throttled like passes(); $field: field for the message
+     */
+    public static function passwordMatches(User $user, #[\SensitiveParameter] string $password, string $field): bool
+    {
+        return self::throttled($user, $field, fn () => Hash::check($password, $user->password));
+    }
+
+    private static function throttled(User $user, string $field, callable $check): bool
+    {
+        $key = 'account-confirm:' . $user->id;
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            throw ValidationException::withMessages([$field => __('Zu viele Versuche. Bitte warte :n Sekunden.', [
+                'n' => RateLimiter::availableIn($key),
+            ])]);
+        }
+        $ok = $check();
         $ok ? RateLimiter::clear($key) : RateLimiter::hit($key, 300);
 
         return $ok;
@@ -67,7 +83,7 @@ class AccountConfirmation
      *
      * Can this person confirm at all? School accounts need two-factor sign-in for it.
      */
-    public static function possibleFor(\App\Models\User $user): bool
+    public static function possibleFor(User $user): bool
     {
         return $user->isLocal() || $user->hasTwoFactor();
     }

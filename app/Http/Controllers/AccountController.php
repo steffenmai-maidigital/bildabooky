@@ -50,7 +50,9 @@ class AccountController extends Controller
             'password' => ['required', 'string', "min:$min", 'max:200', 'confirmed'],
         ]);
 
-        if (! Hash::check($data['current'], $user->password)) {
+        // gleiche Bremse wie bei den übrigen Bestätigungen (Standard 06)
+        // same throttle as for the other confirmations (standard 06)
+        if (! AccountConfirmation::passwordMatches($user, $data['current'], 'current')) {
             return back()->withErrors(['current' => __('Das bisherige Passwort stimmt nicht.')]);
         }
         if (Hash::check($data['password'], $user->password)) {
@@ -113,13 +115,33 @@ class AccountController extends Controller
     public function startTwoFactor(Request $request)
     {
         abort_unless($request->user()->twoFactorAllowed(), 403);   // Kinder bzw. Gruppe „aus“ / children or group “off”
+        if ($request->user()->hasTwoFactor()) {
+            return $this->alreadySetUp($request);
+        }
         $request->session()->put('2fa.secret', Totp::newSecret());
         return redirect()->route('account');
+    }
+
+    /**
+     * Ein eingerichteter zweiter Faktor lässt sich nicht überschreiben, auch nicht aus einer
+     * zweiten Sitzung, in der die Einrichtung noch offen war: erst ausschalten (mit Passwort)
+     *
+     * A second factor that is set up cannot be overwritten, not even from a second session
+     * in which the setup was still open: switch it off first (with the password)
+     */
+    private function alreadySetUp(Request $request)
+    {
+        $request->session()->forget('2fa.secret');
+
+        return redirect()->route('account')->withErrors(['code' => __('Die Zwei-Faktor-Anmeldung ist schon eingerichtet. Für ein neues Handy schalte sie zuerst aus.')]);
     }
 
     public function confirmTwoFactor(Request $request)
     {
         abort_unless($request->user()->twoFactorAllowed(), 403);
+        if ($request->user()->hasTwoFactor()) {
+            return $this->alreadySetUp($request);
+        }
         $request->validate(['code' => ['required', 'string', 'max:10']]);
         $secret = $request->session()->get('2fa.secret');
         $step = $secret ? Totp::verify($secret, preg_replace('/\s+/', '', $request->input('code'))) : null;

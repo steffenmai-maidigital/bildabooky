@@ -56,6 +56,29 @@ class Setting extends Model
         static::put($key, $value);
     }
 
+    /**
+     * Etwas mit Einstellungen ausführen, die (noch) nicht gespeichert sind — z. B. das
+     * Verzeichnis fragen, ohne dabei die Datenbank zu sperren
+     *
+     * Run something with settings that are not saved (yet) — e.g. ask the directory
+     * without locking the database meanwhile
+     */
+    public static function withValues(array $values, callable $callback): mixed
+    {
+        self::$cache = $values + self::all_();
+        try {
+            return $callback();
+        } finally {
+            self::$cache = null;
+        }
+    }
+
+    /** Zwischenspeicher dieser Anfrage verwerfen / Discard this request's cache */
+    public static function clearCache(): void
+    {
+        self::$cache = null;
+    }
+
     public static function forget(string $key): void
     {
         static::whereKey($key)->delete();

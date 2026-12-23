@@ -65,7 +65,7 @@ class ClassSessionController extends Controller
         $days = $data['duration'] === 'days';
         $end = $days ? ClassSession::endOnDay($data['date']) : now()->addMinutes((int) $data['duration']);
         if ($end->lte(now())) {
-            return back()->withInput()->withErrors(['date' => __('Heute ist es schon nach :uhr Uhr — bitte einen späteren Tag wählen.', ['uhr' => ClassSession::END_TIME])]);
+            return back()->withInput()->withErrors(['date' => __('Heute ist es schon nach :uhr Uhr – bitte einen späteren Tag wählen.', ['uhr' => ClassSession::END_TIME])]);
         }
         // Jede Sitzung hat einen 6-stelligen Code — für Kinder ersetzt er den zweiten Faktor
         // Every session has a 6-digit code — for children it replaces the second factor
@@ -111,7 +111,7 @@ class ClassSessionController extends Controller
             : $old->copy()->addMinutes((int) $data['extend_by']);
         $new = $new->min(ClassSession::latestEnd());
         if ($new->lte($old)) {
-            return back()->withErrors(['extend_by' => __('Die Sitzung läuft schon bis :ende — bitte einen späteren Zeitpunkt wählen.', ['ende' => $old->format('d.m. H:i')])]);
+            return back()->withErrors(['extend_by' => __('Die Sitzung läuft schon bis :ende – bitte einen späteren Zeitpunkt wählen.', ['ende' => $old->format('d.m. H:i')])]);
         }
 
         $session->update(['ends_at' => $new]);
@@ -121,7 +121,7 @@ class ClassSessionController extends Controller
     }
 
     /**
-     * Vorzeitig beenden — Grund ist Pflicht und wird dokumentiert; angemeldete Kinder fliegen raus
+     * Vorzeitig beenden – Grund ist Pflicht und wird dokumentiert; angemeldete Kinder fliegen raus
      *
      * End early — a reason is mandatory and is documented; signed-in children are signed out
      */

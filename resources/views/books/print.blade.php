@@ -5,11 +5,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $book->title }} – {{ __('Drucken') }}</title>
+    @include('partials.head-icons')
+    <link rel="stylesheet" href="{{ asset('css/fonts.css') }}?v={{ config('version.build') }}">
     <link rel="stylesheet" href="{{ asset('css/book.css') }}?v={{ config('version.build') }}">
     <style>{!! \App\Support\Branding::css() !!}</style>
     <style>
         @page { size: {{ $size[2] }}; margin: 0; }
-        body { margin: 0; background: #e9e4dc; font-family: system-ui, sans-serif; }
+        body { margin: 0; background: #e9e4dc; font-family: "BDB UI", system-ui, sans-serif; }
         .toolbar { position: sticky; top: 0; background: #fff; padding: .7rem 1rem; display: flex; gap: .8rem; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,.1); z-index: 2; }
         .toolbar button { font: inherit; font-weight: 700; border: 0; border-radius: 999px; padding: .6rem 1.2rem; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
         .pages { display: flex; flex-direction: column; align-items: center; gap: 1.5rem; padding: 1.5rem; }
@@ -20,7 +22,10 @@
             body { background: #fff; }
             .toolbar { display: none; }
             .pages { padding: 0; gap: 0; display: block; }
-            .print-page { box-shadow: none; break-after: page; }
+            /* contain: size hält die Seite zusammen; sonst trennt Chrome die unverkleinerte Vorlage und das untere Fünftel fehlt
+               contain: size keeps the page in one piece; otherwise Chrome splits the unscaled layout and the lower fifth is missing */
+            .print-page { box-shadow: none; break-after: page; break-inside: avoid; contain: size layout paint; }
+            .print-page:last-child { break-after: auto; }
             .bdb-audio { display: none; }
         }
     </style>
